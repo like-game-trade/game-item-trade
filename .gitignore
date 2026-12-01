@@ -1,0 +1,4 @@
+node_modules/
+data/
+*.log
+_backup_before_fix_*/

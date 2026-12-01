@@ -1,0 +1,857 @@
+<template>
+    <div class="player-panel">
+        <!-- 顶部导航栏 -->
+        <el-header class="header">
+            <div class="header-left">
+                <h2>🎮 玩家中心</h2>
+                <span class="welcome">欢迎，{{ playerName }}</span>
+                <el-tag type="success" size="large">
+                    🪙 {{ playerGold }} 金币
+                </el-tag>
+            </div>
+            <div class="header-right">
+                <el-button type="danger" plain @click="handleLogout">退出登录</el-button>
+            </div>
+        </el-header>
+
+        <div class="main-content">
+            <!-- 标签切换 -->
+            <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+				
+				<el-tab-pane label="🎒 我的背包" name="backpack">
+				    <el-table :data="backpackItems" stripe border v-loading="backpackLoading">
+				        <el-table-column type="index" label="序号" width="60" align="center" />
+				        <el-table-column prop="backpack_id" label="ID" width="80" align="center" />
+				        <el-table-column prop="item_name" label="道具名称" min-width="140" />
+				        <el-table-column prop="category_name" label="分类" width="120" align="center" />
+				        <el-table-column prop="quantity" label="数量" width="100" align="center">
+				            <template #default="{ row }">
+				                <el-tag type="success">{{ row.quantity }}</el-tag>
+				            </template>
+				        </el-table-column>
+				        <el-table-column label="操作" width="180" align="center" fixed="right">
+				            <template #default="{ row }">
+				                <el-button type="primary" size="small" 
+				                           @click="openSellFromBackpack(row)"
+				                           :disabled="row.quantity <= 0">
+				                    上架出售
+				                </el-button>
+				            </template>
+				        </el-table-column>
+				    </el-table>
+				    <div class="stats">🎒 共 {{ backpackItems.length }} 种道具</div>
+				</el-tab-pane>
+				
+                <!-- 我的道具 -->
+                <el-tab-pane label="📦 我的道具" name="myItems">
+                    <div class="toolbar">
+                        <el-button type="success" @click="openSellDialog">
+                            <el-icon><Plus /></el-icon> 上架道具
+                        </el-button>
+                    </div>
+                    <el-table :data="myItems" stripe border v-loading="loading">
+                        <el-table-column type="index" label="序号" width="60" align="center" />
+                        <el-table-column prop="item_id" label="道具ID" width="80" align="center" />
+                        <el-table-column prop="item_name" label="道具名称" min-width="130" />
+                        <el-table-column prop="category_name" label="分类" width="100" align="center" />
+                        <el-table-column prop="price" label="售价（金币）" width="120" align="center">
+                            <template #default="{ row }">
+                                🪙 {{ row.price }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="stock" label="库存" width="80" align="center" />
+                        <el-table-column label="操作" width="240" align="center" fixed="right">
+                            <template #default="{ row }">
+                                <el-button type="primary" size="small" @click="openEditDialog(row)">
+                                    编辑
+                                </el-button>
+                                <el-button type="danger" size="small" @click="handleDelete(row)">
+                                    下架
+                                </el-button>
+                                <el-button type="success" size="small" @click="openRestockDialog(row)">
+                                    补货
+                                </el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="stats">📦 共 {{ myItems.length }} 件道具</div>
+                </el-tab-pane>
+
+                <!-- 商城 -->
+                <el-tab-pane label="🏪 商城" name="shop">
+                    <el-table :data="shopItems" stripe border v-loading="shopLoading">
+                        <el-table-column type="index" label="序号" width="60" align="center" />
+                        <el-table-column prop="item_id" label="道具ID" width="80" align="center" />
+                        <el-table-column prop="item_name" label="道具名称" min-width="130" />
+                        <el-table-column prop="seller" label="出售者" width="120" align="center" />
+                        <el-table-column prop="category_name" label="分类" width="100" align="center" />
+                        <el-table-column prop="price" label="售价（金币）" width="120" align="center">
+                            <template #default="{ row }">
+                                🪙 {{ row.price }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="stock" label="库存" width="80" align="center" />
+                        <el-table-column label="操作" width="180" align="center" fixed="right">
+                            <template #default="{ row }">
+                                <el-button
+                                    type="primary"
+                                    size="small"
+                                    @click="openBuyDialog(row)"
+                                    :disabled="row.stock <= 0"
+                                >
+                                    购买
+                                </el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="stats">🏪 共 {{ shopItems.length }} 件可购买道具</div>
+                </el-tab-pane>
+
+                <!-- 交易记录 -->
+                <el-tab-pane label="📜 我的交易记录" name="records">
+                    <el-table :data="tradeRecords" stripe border v-loading="recordsLoading">
+                        <el-table-column type="index" label="序号" width="60" align="center" />
+                        <el-table-column prop="item_name" label="道具名称" min-width="130" />
+                        <el-table-column prop="buyer" label="购买者" width="120" align="center" />
+                        <el-table-column prop="quantity" label="数量" width="80" align="center" />
+                        <el-table-column prop="total_price" label="总价（金币）" width="130" align="center">
+                            <template #default="{ row }">
+                                🪙 {{ row.total_price }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="sell_date" label="交易日期" width="120" align="center" />
+                    </el-table>
+                    <div class="stats">📜 共 {{ tradeRecords.length }} 条交易记录</div>
+                </el-tab-pane>
+            </el-tabs>
+        </div>
+
+        <!-- 上架弹窗 -->
+        <el-dialog v-model="sellDialogVisible" title="📤 上架道具" width="450px">
+            <el-form :model="sellForm" label-width="90px">
+                <el-form-item label="道具名称">
+                    <el-input v-model="sellForm.item_name" placeholder="请输入道具名称" />
+                </el-form-item>
+                <el-form-item label="分类">
+                    <el-select v-model="sellForm.category_name" placeholder="请选择分类" style="width:100%">
+                        <el-option
+                            v-for="item in categoryList"
+                            :key="item.cate_id"
+                            :label="item.cate_name"
+                            :value="item.cate_name"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="售价（金币）">
+                    <el-input-number
+                        v-model="sellForm.price"
+                        :min="0"
+                        :step="10"
+                        style="width:100%"
+                    />
+                </el-form-item>
+                <el-form-item label="库存">
+                    <el-input-number
+                        v-model="sellForm.stock"
+                        :min="1"
+                        :step="1"
+                        style="width:100%"
+                    />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="sellDialogVisible = false">取消</el-button>
+                <el-button type="primary" :loading="sellLoading" @click="handleSell">
+                    确认上架
+                </el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 编辑弹窗 -->
+        <el-dialog v-model="editDialogVisible" title="✏️ 编辑道具" width="450px">
+            <el-form :model="editForm" label-width="90px">
+                <el-form-item label="道具名称">
+                    <el-input v-model="editForm.item_name" placeholder="请输入道具名称" />
+                </el-form-item>
+                <el-form-item label="分类">
+                    <el-select v-model="editForm.category_name" placeholder="请选择分类" style="width:100%">
+                        <el-option
+                            v-for="item in categoryList"
+                            :key="item.cate_id"
+                            :label="item.cate_name"
+                            :value="item.cate_name"
+                        />
+                    </el-select>
+                </el-form-item>
+                <el-form-item label="售价（金币）">
+                    <el-input-number
+                        v-model="editForm.price"
+                        :min="0"
+                        :step="10"
+                        style="width:100%"
+                    />
+                </el-form-item>
+                <el-form-item label="库存">
+                    <el-input-number
+                        v-model="editForm.stock"
+                        :min="0"
+                        :step="1"
+                        style="width:100%"
+                    />
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="editDialogVisible = false">取消</el-button>
+                <el-button type="primary" :loading="editLoading" @click="handleEdit">
+                    确认修改
+                </el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 补货弹窗 -->
+        <el-dialog v-model="restockDialogVisible" title="📥 补货" width="400px">
+            <el-form label-width="80px">
+                <el-form-item label="道具名称">
+                    <span>{{ restockTarget.item_name }}</span>
+                </el-form-item>
+                <el-form-item label="补货数量">
+                    <el-input-number
+                        v-model="restockTarget.quantity"
+                        :min="1"
+                        :max="restockTarget.maxQuantity || 99"
+                        style="width:100%"
+                    />
+                    <div style="font-size:12px;color:#999;margin-top:4px;">
+                        背包可用：{{ restockTarget.maxQuantity || 0 }} 个
+                    </div>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="restockDialogVisible = false">取消</el-button>
+                <el-button type="primary" :loading="restockLoading" @click="handleRestockConfirm">
+                    确认补货
+                </el-button>
+            </template>
+        </el-dialog>
+
+        <!-- 购买弹窗 -->
+        <el-dialog v-model="buyDialogVisible" title="🛒 购买道具" width="400px">
+            <el-form label-width="80px">
+                <el-form-item label="道具名称">
+                    <span>{{ buyTarget.item_name }}</span>
+                </el-form-item>
+                <el-form-item label="单价">
+                    🪙 {{ buyTarget.price }}
+                </el-form-item>
+                <el-form-item label="库存">
+                    {{ buyTarget.stock }}
+                </el-form-item>
+                <el-form-item label="购买数量">
+                    <el-input-number
+                        v-model="buyTarget.quantity"
+                        :min="1"
+                        :max="buyTarget.stock"
+                        style="width:100%"
+                        @change="updateBuyTotal"
+                    />
+                </el-form-item>
+                <el-form-item label="总价">
+                    <span style="color:#f56c6c;font-weight:bold;font-size:18px;">
+                        🪙 {{ buyTarget.total || 0 }}
+                    </span>
+                </el-form-item>
+            </el-form>
+            <template #footer>
+                <el-button @click="buyDialogVisible = false">取消</el-button>
+                <el-button type="primary" :loading="buyLoading" @click="handleBuyConfirm">
+                    确认购买
+                </el-button>
+            </template>
+        </el-dialog>
+		
+		<!-- 从背包上架弹窗 -->
+		<el-dialog v-model="sellFromBackpackDialogVisible" title="📤 上架出售（从背包）" width="450px">
+		    <el-form :model="sellFromBackpackForm" label-width="100px">
+		        <el-form-item label="道具名称">
+		            <span>{{ sellFromBackpackForm.item_name }}</span>
+		        </el-form-item>
+		        <el-form-item label="分类">
+		            <span>{{ sellFromBackpackForm.category_name }}</span>
+		        </el-form-item>
+		        <el-form-item label="背包数量">
+		            <el-tag type="success">{{ sellFromBackpackForm.maxQuantity }}</el-tag>
+		        </el-form-item>
+		        <el-form-item label="上架数量">
+		            <el-input-number
+		                v-model="sellFromBackpackForm.stock"
+		                :min="1"
+		                :max="sellFromBackpackForm.maxQuantity"
+		                style="width:100%"
+		            />
+		        </el-form-item>
+		        <el-form-item label="售价（金币）">
+		            <el-input-number
+		                v-model="sellFromBackpackForm.price"
+		                :min="0"
+		                :step="10"
+		                style="width:100%"
+		            />
+		        </el-form-item>
+		    </el-form>
+		    <template #footer>
+		        <el-button @click="sellFromBackpackDialogVisible = false">取消</el-button>
+		        <el-button type="primary" :loading="sellLoading" @click="handleSellFromBackpack">
+		            确认上架
+		        </el-button>
+		    </template>
+		</el-dialog>
+    </div>
+</template>
+
+<script setup>
+import { ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Plus } from '@element-plus/icons-vue';
+import {
+    getMyItems,
+    playerSellItem,
+    playerDeleteItem,
+    playerRestock,
+    getShopItems,
+    playerBuy,
+    getMyTrades,
+	getBackpack,           // ← 背包
+	sellFromBackpack,      // ← 背包
+	unsellToBackpack       // ← 背包
+} from '../api/player';
+import { updateItem } from '../api/item';
+import request from '../api';
+
+const router = useRouter();
+
+// ========== 玩家信息 ==========
+const playerId = ref(null);
+const playerName = ref('');
+const playerGold = ref(0);
+
+// ========== 加载状态 ==========
+const loading = ref(false);
+const shopLoading = ref(false);
+const recordsLoading = ref(false);
+const sellLoading = ref(false);
+const editLoading = ref(false);
+const restockLoading = ref(false);
+const buyLoading = ref(false);
+
+// ========== 数据 ==========
+const activeTab = ref('myItems');
+const myItems = ref([]);
+const shopItems = ref([]);
+const tradeRecords = ref([]);
+const categoryList = ref([]);
+const backpackItems = ref([]);		//背包
+const backpackLoading = ref(false);	//背包
+
+// ========== 上架弹窗 ==========
+const sellDialogVisible = ref(false);
+const sellForm = ref({
+    item_name: '',
+    category_name: '',
+    price: 0,
+    stock: 1
+});
+
+// ========== 编辑弹窗 ==========
+const editDialogVisible = ref(false);
+const editForm = ref({
+    item_id: null,
+    item_name: '',
+    category_name: '',
+    price: 0,
+    stock: 0
+});
+
+// ========== 补货弹窗 ==========
+const restockDialogVisible = ref(false);
+const restockTarget = ref({
+    item_id: null,
+    item_name: '',
+    quantity: 1,
+	maxQuantity: 0
+});
+
+// ========== 购买弹窗 ==========
+const buyDialogVisible = ref(false);
+const buyTarget = ref({
+    item_id: null,
+    item_name: '',
+    price: 0,
+    stock: 0,
+    quantity: 1,
+    total: 0
+});
+
+// ========== 获取玩家信息 ==========
+const loadPlayerInfo = () => {
+    const info = sessionStorage.getItem('playerInfo');
+    if (info) {
+        try {
+            const data = JSON.parse(info);
+            playerId.value = data.player_id;
+            playerName.value = data.player_name || '玩家';
+            playerGold.value = data.gold || 0;
+        } catch {
+            console.error('解析玩家信息失败');
+        }
+    }
+};
+
+// ========== 加载我的道具 ==========
+const loadMyItems = async () => {
+    if (!playerId.value) return;
+    loading.value = true;
+    try {
+        const res = await getMyItems(playerId.value);
+        if (res.code === 200) {
+            myItems.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载我的道具失败:', error);
+    } finally {
+        loading.value = false;
+    }
+};
+
+// ========== 加载商城 ==========
+const loadShop = async () => {
+    if (!playerId.value) return;
+    shopLoading.value = true;
+    try {
+        const res = await getShopItems(playerId.value);
+        if (res.code === 200) {
+            shopItems.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载商城失败:', error);
+    } finally {
+        shopLoading.value = false;
+    }
+};
+
+// ========== 加载交易记录 ==========
+const loadTradeRecords = async () => {
+    if (!playerId.value) return;
+    recordsLoading.value = true;
+    try {
+        const res = await getMyTrades(playerId.value);
+        if (res.code === 200) {
+            tradeRecords.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载交易记录失败:', error);
+    } finally {
+        recordsLoading.value = false;
+    }
+};
+
+// ========== 加载背包 ==========
+const loadBackpack = async () => {
+    if (!playerId.value) return;
+    backpackLoading.value = true;
+    try {
+        const res = await getBackpack(playerId.value);
+        if (res.code === 200) {
+            backpackItems.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载背包失败:', error);
+    } finally {
+        backpackLoading.value = false;
+    }
+};
+
+// ========== 加载分类 ==========
+const loadCategories = async () => {
+    try {
+        const res = await request.get('/item/category');
+        if (res.code === 200) {
+            categoryList.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载分类失败:', error);
+    }
+};
+
+// ========== 标签切换 ==========
+const handleTabChange = (tab) => {
+    if (tab === 'shop' && shopItems.value.length === 0) {
+        loadShop();
+    }
+    if (tab === 'records' && tradeRecords.value.length === 0) {
+        loadTradeRecords();
+    }
+	if (tab === 'backpack' && backpackItems.value.length === 0) {
+	        loadBackpack();   // ←背包
+	}
+};
+
+// ========== 上架 ==========
+const openSellDialog = () => {
+    sellForm.value = { item_name: '', category_name: '', price: 0, stock: 1 };
+    sellDialogVisible.value = true;
+};
+
+const handleSell = async () => {
+    const { item_name, category_name, price, stock } = sellForm.value;
+    if (!item_name || !category_name) {
+        ElMessage.warning('请填写完整信息');
+        return;
+    }
+
+    sellLoading.value = true;
+    try {
+        const res = await playerSellItem({
+            player_id: playerId.value,
+            item_name,
+            category_name,
+            price,
+            stock
+        });
+        if (res.code === 200) {
+            ElMessage.success('上架成功');
+            sellDialogVisible.value = false;
+            myItems.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('上架失败:', error);
+    } finally {
+        sellLoading.value = false;
+    }
+};
+
+// ========== 编辑 ==========
+const openEditDialog = (row) => {
+    editForm.value = {
+        item_id: row.item_id,
+        item_name: row.item_name,
+        category_name: row.category_name,
+        price: row.price,
+        stock: row.stock
+    };
+    editDialogVisible.value = true;
+};
+
+const handleEdit = async () => {
+    const { item_id, item_name, category_name, price, stock } = editForm.value;
+    editLoading.value = true;
+    try {
+        const res = await updateItem(item_id, {
+            item_name,
+            seller: `玩家_${playerId.value}`,
+            category_name,
+            price,
+            stock
+        });
+        if (res.code === 200) {
+            ElMessage.success('修改成功');
+            editDialogVisible.value = false;
+            await loadMyItems();
+        }
+    } catch (error) {
+        console.error('编辑失败:', error);
+    } finally {
+        editLoading.value = false;
+    }
+};
+
+// ========== 下架道具 ==========
+const handleDelete = (row) => {
+    ElMessageBox.confirm(
+        `确定要下架《${row.item_name}》吗？`,
+        '下架确认',
+        { type: 'warning' }
+    ).then(async () => {
+        try {
+            const res = await playerDeleteItem(row.item_id, playerId.value);
+            if (res.code === 200) {
+                ElMessage.success('下架成功');
+                //  接口返回的是 { backpack, items } 对象
+                if (res.data) {
+                    myItems.value = res.data.items || [];
+                    backpackItems.value = res.data.backpack || [];
+                }
+            }
+        } catch (error) {
+            console.error('下架失败:', error);
+        }
+    }).catch(() => {});
+};
+
+// ========== 补货 ==========
+const openRestockDialog = async (row) => {
+    // 先查背包里这款道具还有多少个
+    let maxQty = 0;
+    try {
+        const res = await getBackpack(playerId.value);
+        if (res.code === 200) {
+            const bp = (res.data || []).find(b => b.item_name === row.item_name);
+            maxQty = bp ? bp.quantity : 0;
+        }
+    } catch (error) {
+        console.error('查询背包失败:', error);
+    }
+
+    restockTarget.value = {
+        item_id: row.item_id,
+        item_name: row.item_name,
+        quantity: 1,
+        maxQuantity: maxQty
+    };
+    restockDialogVisible.value = true;
+};
+
+const handleRestockConfirm = async () => {
+    const { item_id, quantity } = restockTarget.value;
+    if (!quantity || quantity < 1) {
+        ElMessage.warning('请输入有效数量');
+        return;
+    }
+
+    restockLoading.value = true;
+    try {
+        const res = await playerRestock(item_id, playerId.value, quantity);
+        if (res.code === 200) {
+            ElMessage.success(`补货成功 ${quantity} 件`);
+            restockDialogVisible.value = false;
+            //更新我的道具和背包
+            if (res.data) {
+                myItems.value = res.data.items || [];
+                backpackItems.value = res.data.backpack || [];
+            }
+        }
+    } catch (error) {
+        console.error('补货失败:', error);
+    } finally {
+        restockLoading.value = false;
+    }
+};
+
+// ========== 购买 ==========
+const openBuyDialog = (row) => {
+    buyTarget.value = {
+        item_id: row.item_id,
+        item_name: row.item_name,
+        price: row.price,
+        stock: row.stock,
+        quantity: 1,
+        total: row.price
+    };
+    buyDialogVisible.value = true;
+};
+
+const updateBuyTotal = () => {
+    buyTarget.value.total = buyTarget.value.price * buyTarget.value.quantity;
+};
+
+// ========== 购买 ==========
+const handleBuyConfirm = async () => {
+    const { item_id, quantity, total } = buyTarget.value;
+    if (quantity < 1) {
+        ElMessage.warning('请输入有效数量');
+        return;
+    }
+
+    if (total > playerGold.value) {
+        ElMessage.warning(`金币不足！需要 ${total}，当前 ${playerGold.value}`);
+        return;
+    }
+
+    buyLoading.value = true;
+    try {
+        const res = await playerBuy({
+            buyer_id: playerId.value,
+            item_id,
+            quantity
+        });
+
+        if (res.code === 200) {
+            ElMessage.success('购买成功');
+            buyDialogVisible.value = false;
+
+            // 1. 更新金币
+            if (res.data && res.data.newGold !== undefined) {
+                playerGold.value = res.data.newGold;
+                const info = JSON.parse(sessionStorage.getItem('playerInfo') || '{}');
+                info.gold = res.data.newGold;
+                sessionStorage.setItem('playerInfo', JSON.stringify(info));
+            }
+
+            // 2. 刷新背包（优先用接口返回的）
+            if (res.data && res.data.backpack) {
+                backpackItems.value = res.data.backpack || [];
+            } else {
+                await loadBackpack();
+            }
+
+            // 3. 刷新商城、我的道具、交易记录
+            await loadShop();
+            await loadMyItems();
+            await loadTradeRecords();
+        }
+    } catch (error) {
+        console.error('购买失败:', error);
+    } finally {
+        buyLoading.value = false;
+    }
+};
+
+// ========== 退出 ==========
+const handleLogout = () => {
+    ElMessageBox.confirm('确定要退出登录吗？', '提示').then(() => {
+        localStorage.removeItem('token');
+        sessionStorage.removeItem('playerInfo');
+        router.push('/login');
+    }).catch(() => {});
+};
+
+// ========== 生命周期 ==========
+onMounted(() => {
+    loadPlayerInfo();
+    loadMyItems();
+    loadCategories();
+	loadBackpack();   // ← 新增，进页面就加载背包
+});
+
+// ========== 从背包上架弹窗 ==========
+const sellFromBackpackDialogVisible = ref(false);
+const sellFromBackpackForm = ref({
+    backpack_id: null,
+    item_name: '',
+    category_name: '',
+    maxQuantity: 0,
+    price: 0,
+    stock: 1
+});
+
+const openSellFromBackpack = (row) => {
+    sellFromBackpackForm.value = {
+        backpack_id: row.backpack_id,
+        item_name: row.item_name,
+        category_name: row.category_name,
+        maxQuantity: row.quantity,
+        price: 0,
+        stock: 1
+    };
+    sellFromBackpackDialogVisible.value = true;
+};
+
+const handleSellFromBackpack = async () => {
+    const { backpack_id, price, stock, maxQuantity } = sellFromBackpackForm.value;
+    if (stock < 1) {
+        ElMessage.warning('上架数量必须大于0');
+        return;
+    }
+    if (stock > maxQuantity) {
+        ElMessage.warning(`背包中数量不足，最多可上架 ${maxQuantity} 个`);
+        return;
+    }
+
+    sellLoading.value = true;
+    try {
+        const res = await sellFromBackpack({
+            player_id: playerId.value,
+            backpack_id,
+            price,
+            stock
+        });
+        if (res.code === 200) {
+            ElMessage.success('上架成功');
+            sellFromBackpackDialogVisible.value = false;
+            backpackItems.value = res.data.backpack || [];
+            myItems.value = res.data.items || [];
+        }
+    } catch (error) {
+        console.error('上架失败:', error);
+    } finally {
+        sellLoading.value = false;
+    }
+};
+</script>
+
+<style scoped>
+.player-panel {
+    min-height: 100vh;
+    background: #f0f2f5;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 24px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    height: 64px;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.header-left h2 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.header-right {
+    display: flex;
+    gap: 12px;
+}
+
+.main-content {
+    padding: 20px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+}
+
+.stats {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #fff;
+    border-radius: 8px;
+    color: #666;
+    font-size: 14px;
+    text-align: right;
+}
+
+:deep(.el-table) {
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
+:deep(.el-table th) {
+    background-color: #f5f7fa !important;
+}
+
+:deep(.el-tabs__header) {
+    background: #fff;
+    padding: 0 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.welcome {
+    color: #666;
+    font-size: 14px;
+}
+</style>
