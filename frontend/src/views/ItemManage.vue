@@ -69,7 +69,7 @@
                 <el-table-column prop="price" label="售价（金币）" width="120" align="center">
                     <template #default="{ row }">
                         <span style="color: #f56c6c; font-weight: bold;">
-                            🪙 {{ row.price.toFixed(0) }}
+                            🪙 {{ formatPrice(row.price) }}
                         </span>
                     </template>
                 </el-table-column>
@@ -167,6 +167,7 @@ import { getItemList, searchItems, addItem, updateItem, deleteItem, adminRemoveI
 import request from '../api/index';
 
 import { Search, Plus, Edit, Delete, Menu, Reading, User } from '@element-plus/icons-vue';
+import { formatPrice } from '../utils/format';
 
 
 

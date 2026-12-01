@@ -1,12 +1,14 @@
 // src/config/db.js
+// 数据库连接（SQL Server）+ 参数绑定 + 事务封装
+
 const sql = require('mssql');
 
 const dbConfig = {
-    user: 'sa',
-    password: '123456',           
-    server: 'localhost',
-    database: 'game_trade_db',    
-    port: 1433,
+    user: process.env.DB_USER || 'sa',
+    password: process.env.DB_PASSWORD || '123456',
+    server: process.env.DB_SERVER || 'localhost',
+    database: process.env.DB_NAME || 'game_trade_db',
+    port: Number(process.env.DB_PORT || 1433),
     options: {
         encrypt: false,
         trustServerCertificate: true,
@@ -22,45 +24,70 @@ const dbConfig = {
 let pool = null;
 
 async function getPool() {
-    try {
-        if (pool) {
-            const check = await pool.request().query('SELECT 1');
+    if (pool) {
+        try {
+            await pool.request().query('SELECT 1');
             return pool;
+        } catch (err) {
+            pool = null;
         }
-        pool = await sql.connect(dbConfig);
-        console.log('✅ SQL Server 数据库连接成功 (game_trade_db)');
-        return pool;
-    } catch (err) {
-        console.error('❌ 数据库连接失败:', err.message);
-        throw err;
     }
+    pool = await sql.connect(dbConfig);
+    console.log('✅ SQL Server 数据库连接成功 (' + dbConfig.database + ')');
+    return pool;
+}
+
+// 把 { key: value } 或 { key: { value, type } } 绑定到 mssql Request
+function bind(request, params) {
+    Object.keys(params || {}).forEach((key) => {
+        const raw = params[key];
+        if (raw && typeof raw === 'object' && !(raw instanceof Date) && 'value' in raw) {
+            request.input(key, raw.type || sql.NVarChar, raw.value);
+            return;
+        }
+        if (typeof raw === 'string') {
+            request.input(key, sql.NVarChar, raw);
+        } else if (typeof raw === 'number') {
+            request.input(key, Number.isInteger(raw) ? sql.Int : sql.Decimal(18, 2), raw);
+        } else if (typeof raw === 'boolean') {
+            request.input(key, sql.Bit, raw);
+        } else if (raw instanceof Date) {
+            request.input(key, sql.DateTime, raw);
+        } else {
+            request.input(key, sql.NVarChar, raw);
+        }
+    });
+    return request;
 }
 
 async function executeQuery(query, params = {}) {
-    const pool = await getPool();
-    const request = pool.request();
-
-    Object.keys(params).forEach(key => {
-        const value = params[key];
-        if (typeof value === 'string') {
-            request.input(key, sql.NVarChar, value);
-        } else if (typeof value === 'number') {
-            request.input(key, sql.Int, value);
-        } else if (typeof value === 'boolean') {
-            request.input(key, sql.Bit, value);
-        } else if (value instanceof Date) {
-            request.input(key, sql.DateTime, value);
-        } else {
-            request.input(key, sql.NVarChar, value);
-        }
-    });
-
+    const connection = await getPool();
+    const request = bind(connection.request(), params);
     const result = await request.query(query);
     return result.recordset;
 }
 
-module.exports = {
-    getPool,
-    executeQuery,
-    sql
-};
+// 事务封装：handler(transaction, bind) 抛错自动回滚
+async function withTransaction(handler) {
+    const connection = await getPool();
+    const transaction = new sql.Transaction(connection);
+    try {
+        await transaction.begin(sql.ISOLATION_LEVEL.READ_COMMITTED);
+    } catch (err) {
+        await transaction.begin();
+    }
+    try {
+        const result = await handler(transaction, bind);
+        await transaction.commit();
+        return result;
+    } catch (err) {
+        try {
+            await transaction.rollback();
+        } catch (rollbackErr) {
+            // 事务可能已被 SQL Server 回滚，忽略
+        }
+        throw err;
+    }
+}
+
+module.exports = { getPool, executeQuery, withTransaction, bind, sql, dbConfig };

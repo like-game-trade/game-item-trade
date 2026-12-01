@@ -1,8 +1,8 @@
 /*
   游戏道具交易系统 —— SQL Server 建库脚本（由现有数据库 game_trade_db 反向生成）
-  数据库版本: 10.50.4042.0
-  生成时间: 2026-12-01T09:16:23.324Z
-  用法: 在空的 SQL Server 实例上执行本脚本即可创建与当前运行环境一致的结构
+  生成时间: 2026-12-01T11:40:35.602Z
+  内容: 数据库 / 7 张表（含 IDENTITY、主键、唯一约束、默认值、CHECK、索引）/ 外键 / 可选测试账号
+  用法: 在空的 SQL Server 实例上执行即可得到与当前运行环境一致的结构
 */
 
 IF DB_ID(N'game_trade_db') IS NULL
@@ -10,7 +10,6 @@ BEGIN
     CREATE DATABASE [game_trade_db];
 END
 GO
-
 USE [game_trade_db];
 GO
 
@@ -68,6 +67,9 @@ BEGIN
     );
 END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_game_items_owner' AND object_id=OBJECT_ID(N'game_items'))
+    CREATE INDEX [IX_game_items_owner] ON [game_items] ([owner_id], [owner_type]);
+GO
 
 -- ============================================================
 -- player_backpack
@@ -85,6 +87,9 @@ BEGIN
     );
 END
 GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_player_backpack_player_item' AND object_id=OBJECT_ID(N'player_backpack'))
+    CREATE INDEX [IX_player_backpack_player_item] ON [player_backpack] ([player_id], [item_name]);
+GO
 
 -- ============================================================
 -- players
@@ -97,7 +102,8 @@ BEGIN
     [player_pwd] varchar(255) NOT NULL,
     [player_name] nvarchar(20) NOT NULL,
     [gold] int NOT NULL CONSTRAINT [DF__players__gold__29572725] DEFAULT ((10000)),
-    [created_at] datetime NULL CONSTRAINT [DF__players__created__2A4B4B5E] DEFAULT (getdate())
+    [created_at] datetime NULL CONSTRAINT [DF__players__created__2A4B4B5E] DEFAULT (getdate()),
+    CONSTRAINT [CK_players_gold_nonneg] CHECK ([gold]>=(0))
     );
 END
 GO
@@ -139,9 +145,16 @@ BEGIN
     [seller_type] varchar(20) NULL,
     [buyer_type] varchar(20) NULL,
     [price] int NULL,
-    [total_price] int NULL
+    [total_price] int NULL,
+    [buyer_id] int NULL
     );
 END
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'idx_trade_records_item_id' AND object_id=OBJECT_ID(N'trade_records'))
+    CREATE INDEX [idx_trade_records_item_id] ON [trade_records] ([item_id]);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name=N'IX_trade_records_buyer_id' AND object_id=OBJECT_ID(N'trade_records'))
+    CREATE INDEX [IX_trade_records_buyer_id] ON [trade_records] ([buyer_id]);
 GO
 
 -- ============================================================
@@ -158,7 +171,7 @@ IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name=N'FK__restock_r__admin_
 GO
 
 -- ============================================================
--- 可选：重建后重新插入两个测试账号（如不需要可删除本段）
+-- 可选：重建后补回两个测试账号（不需要可删除本段）
 -- ============================================================
 IF NOT EXISTS (SELECT 1 FROM admin WHERE admin_account=N'admin12345')
     INSERT INTO admin (admin_account,admin_pwd,admin_name,role) VALUES (N'admin12345','$2b$10$KPCZx41yONxwdN.MNY.aLeTu/NqMMb2btTr/V0xFL9HFH/Oa87/EK',N'admin12345','admin');

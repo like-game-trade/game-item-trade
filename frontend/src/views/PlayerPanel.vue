@@ -45,10 +45,7 @@
                 <!-- 我的道具 -->
                 <el-tab-pane label="📦 我的道具" name="myItems">
                     <div class="toolbar">
-                        <el-button type="success" @click="openSellDialog">
-                            <el-icon><Plus /></el-icon> 上架道具
-                        </el-button>
-                    </div>
+                        </div>
                     <el-table :data="myItems" stripe border v-loading="loading">
                         <el-table-column type="index" label="序号" width="60" align="center" />
                         <el-table-column prop="item_id" label="道具ID" width="80" align="center" />
@@ -119,7 +116,7 @@
                                 🪙 {{ row.total_price }}
                             </template>
                         </el-table-column>
-                        <el-table-column prop="sell_date" label="交易日期" width="120" align="center" />
+                        <el-table-column prop="sell_date" label="交易日期" width="120" align="center"><template #default="{ row }">{{ formatDate(row.sell_date) }}</template></el-table-column>
                     </el-table>
                     <div class="stats">📜 共 {{ tradeRecords.length }} 条交易记录</div>
                 </el-tab-pane>
@@ -127,46 +124,6 @@
         </div>
 
         <!-- 上架弹窗 -->
-        <el-dialog v-model="sellDialogVisible" title="📤 上架道具" width="450px">
-            <el-form :model="sellForm" label-width="90px">
-                <el-form-item label="道具名称">
-                    <el-input v-model="sellForm.item_name" placeholder="请输入道具名称" />
-                </el-form-item>
-                <el-form-item label="分类">
-                    <el-select v-model="sellForm.category_name" placeholder="请选择分类" style="width:100%">
-                        <el-option
-                            v-for="item in categoryList"
-                            :key="item.cate_id"
-                            :label="item.cate_name"
-                            :value="item.cate_name"
-                        />
-                    </el-select>
-                </el-form-item>
-                <el-form-item label="售价（金币）">
-                    <el-input-number
-                        v-model="sellForm.price"
-                        :min="0"
-                        :step="10"
-                        style="width:100%"
-                    />
-                </el-form-item>
-                <el-form-item label="库存">
-                    <el-input-number
-                        v-model="sellForm.stock"
-                        :min="1"
-                        :step="1"
-                        style="width:100%"
-                    />
-                </el-form-item>
-            </el-form>
-            <template #footer>
-                <el-button @click="sellDialogVisible = false">取消</el-button>
-                <el-button type="primary" :loading="sellLoading" @click="handleSell">
-                    确认上架
-                </el-button>
-            </template>
-        </el-dialog>
-
         <!-- 编辑弹窗 -->
         <el-dialog v-model="editDialogVisible" title="✏️ 编辑道具" width="450px">
             <el-form :model="editForm" label-width="90px">
@@ -315,7 +272,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
 import {
     getMyItems,
-    playerSellItem,
+    playerUpdateItem,
     playerDeleteItem,
     playerRestock,
     getShopItems,
@@ -325,7 +282,7 @@ import {
 	sellFromBackpack,      // ← 背包
 	unsellToBackpack       // ← 背包
 } from '../api/player';
-import { updateItem } from '../api/item';
+import { formatDate } from '../utils/format';
 import request from '../api';
 
 const router = useRouter();
@@ -354,14 +311,6 @@ const backpackItems = ref([]);		//背包
 const backpackLoading = ref(false);	//背包
 
 // ========== 上架弹窗 ==========
-const sellDialogVisible = ref(false);
-const sellForm = ref({
-    item_name: '',
-    category_name: '',
-    price: 0,
-    stock: 1
-});
-
 // ========== 编辑弹窗 ==========
 const editDialogVisible = ref(false);
 const editForm = ref({
@@ -497,39 +446,6 @@ const handleTabChange = (tab) => {
 };
 
 // ========== 上架 ==========
-const openSellDialog = () => {
-    sellForm.value = { item_name: '', category_name: '', price: 0, stock: 1 };
-    sellDialogVisible.value = true;
-};
-
-const handleSell = async () => {
-    const { item_name, category_name, price, stock } = sellForm.value;
-    if (!item_name || !category_name) {
-        ElMessage.warning('请填写完整信息');
-        return;
-    }
-
-    sellLoading.value = true;
-    try {
-        const res = await playerSellItem({
-            player_id: playerId.value,
-            item_name,
-            category_name,
-            price,
-            stock
-        });
-        if (res.code === 200) {
-            ElMessage.success('上架成功');
-            sellDialogVisible.value = false;
-            myItems.value = res.data || [];
-        }
-    } catch (error) {
-        console.error('上架失败:', error);
-    } finally {
-        sellLoading.value = false;
-    }
-};
-
 // ========== 编辑 ==========
 const openEditDialog = (row) => {
     editForm.value = {
@@ -546,9 +462,9 @@ const handleEdit = async () => {
     const { item_id, item_name, category_name, price, stock } = editForm.value;
     editLoading.value = true;
     try {
-        const res = await updateItem(item_id, {
+        const res = await playerUpdateItem(item_id, {
             item_name,
-            seller: `玩家_${playerId.value}`,
+            
             category_name,
             price,
             stock

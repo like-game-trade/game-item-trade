@@ -28,14 +28,14 @@
                         <el-table-column prop="record_id" label="记录ID" width="90" align="center" />
                         <el-table-column prop="item_name" label="道具名称" min-width="140" />
                         <el-table-column prop="buyer" label="购买者" width="120" align="center" />
-                        <el-table-column prop="sell_date" label="出售日期" width="120" align="center" />
+                        <el-table-column prop="sell_date" label="出售日期" width="120" align="center"><template #default="{ row }">{{ formatDate(row.sell_date) }}</template></el-table-column>
                         <el-table-column prop="quantity" label="数量" width="80" align="center" />
                         <el-table-column label="操作" width="150" align="center">
                             <template #default="{ row }">
                                 <el-button
                                     type="success"
                                     size="small"
-                                    @click="openRestockDialog(row.item_id, row.item_name)"
+                                    @click="openRestockDialog(row.item_id, row.item_name)" :disabled="!row.item_id"
                                 >
                                     补货
                                 </el-button>
@@ -50,7 +50,7 @@
                         <el-table-column type="index" label="序号" width="60" align="center" />
                         <el-table-column prop="restock_id" label="补货ID" width="90" align="center" />
                         <el-table-column prop="item_name" label="道具名称" min-width="140" />
-                        <el-table-column prop="restock_date" label="补货日期" width="120" align="center" />
+                        <el-table-column prop="restock_date" label="补货日期" width="120" align="center"><template #default="{ row }">{{ formatDate(row.restock_date) }}</template></el-table-column>
                         <el-table-column prop="quantity" label="数量" width="80" align="center" />
                     </el-table>
                     <div class="stats">📦 共 {{ restockRecords.length }} 条补货记录</div>
@@ -130,6 +130,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Reading } from '@element-plus/icons-vue';
+import { formatDate } from '../utils/format';
 import { getTradeList, sellItem, getRestockList, restockItem } from '../api/trade';
 import { getItemList } from '../api/item';
 

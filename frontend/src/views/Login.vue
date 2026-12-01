@@ -66,19 +66,18 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { adminLogin } from '../api/admin';
 import { playerLogin } from '../api/player';
+import { setAuth } from '../utils/auth';
 
 const router = useRouter();
 const loginFormRef = ref(null);
 const loading = ref(false);
 
-// 登录表单
 const loginForm = reactive({
     role: 'admin',
     account: '',
     pwd: ''
 });
 
-// 前端校验规则
 const loginRules = {
     account: [
         { required: true, message: '请输入账号', trigger: 'blur' },
@@ -86,11 +85,10 @@ const loginRules = {
     ],
     pwd: [
         { required: true, message: '请输入密码', trigger: 'blur' },
-        { min: 3, max: 20, message: '密码长度为3-20位', trigger: 'blur' }
+        { min: 3, max: 30, message: '密码长度为3-30位', trigger: 'blur' }
     ]
 };
 
-// 登录方法
 const handleLogin = async () => {
     const valid = await loginFormRef.value?.validate().catch(() => false);
     if (!valid) return;
@@ -98,45 +96,26 @@ const handleLogin = async () => {
     loading.value = true;
     try {
         const { role, account, pwd } = loginForm;
-        let res;
 
         if (role === 'admin') {
-            // 管理员登录
-            res = await adminLogin({
-                admin_account: account,
-                admin_pwd: pwd
-            });
+            const res = await adminLogin({ admin_account: account, admin_pwd: pwd });
+            const data = res.data || {};
+            setAuth({ role: 'admin', id: data.id, name: data.admin_name, account: data.admin_account }, data.token);
+            ElMessage.success('管理员登录成功，欢迎回来！');
+            router.push('/items');
         } else {
-            // 玩家登录
-            res = await playerLogin({
-                player_account: account,
-                player_pwd: pwd
-            });
-        }
-
-        if (res.code === 200) {
-            // 存储用户信息
-            const userData = res.data;
-            localStorage.setItem('token', 'mock-token-' + Date.now());
-
-            if (role === 'admin') {
-                sessionStorage.setItem('userInfo', JSON.stringify({
-                    ...userData,
-                    role: 'admin'
-                }));
-                ElMessage.success('管理员登录成功，欢迎回来！');
-                router.push('/items');
-            } else {
-                sessionStorage.setItem('playerInfo', JSON.stringify({
-                    ...userData,
-                    role: 'player'
-                }));
-                ElMessage.success(`玩家登录成功，欢迎 ${userData.player_name}！`);
-                router.push('/player');
-            }
+            const res = await playerLogin({ player_account: account, player_pwd: pwd });
+            const data = res.data || {};
+            setAuth(
+                { role: 'player', id: data.player_id, name: data.player_name, account: data.player_account, gold: data.gold },
+                data.token
+            );
+            ElMessage.success(`玩家登录成功，欢迎 ${data.player_name}！`);
+            router.push('/player');
         }
     } catch (error) {
-        console.error('登录失败:', error);
+        // 错误提示已在 axios 拦截器中统一处理
+        console.warn('登录失败:', error && (error.message || error.msg || error));
     } finally {
         loading.value = false;
     }

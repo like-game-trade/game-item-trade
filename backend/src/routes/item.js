@@ -1,156 +1,120 @@
-// src/routes/item.js
+// src/routes/item.js  —— 道具管理（全部仅管理员）
 const express = require('express');
 const router = express.Router();
-const { executeQuery } = require('../config/db');
 
-// 查询所有道具
+const { executeQuery, withTransaction, sql } = require('../config/db');
+const { authRequired, requireRole } = require('../middleware/auth');
+const { ok, HttpError } = require('../utils/respond');
+const { requireFields, toText, toNumber, toInt } = require('../utils/validate');
+const { addToBackpack } = require('../services/tradeService');
+
+router.use(authRequired, requireRole('admin'));
+
+function parseItemPayload(body) {
+    requireFields(body, ['item_name', 'seller', 'category_name', 'price', 'stock']);
+    return {
+        itemName: toText(body.item_name, '道具名称', { max: 100 }),
+        seller: toText(body.seller, '出售者', { max: 50 }),
+        category: toText(body.category_name, '分类', { max: 50 }),
+        price: toNumber(body.price, '售价', { min: 0, max: 100000000 }),
+        stock: toInt(body.stock, '库存', { min: 0, max: 99999 })
+    };
+}
+
+async function listItems() {
+    return executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
+}
+
+// 查询全部
 router.get('/', async (req, res) => {
-    try {
-        const items = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-        res.json({ code: 200, data: items });
-    } catch (err) {
-        console.error('查询道具失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
+    ok(res, await listItems());
 });
 
-// 搜索道具
+// 搜索
 router.get('/search', async (req, res) => {
-    try {
-        const { keyword } = req.query;
-        if (!keyword || keyword.trim() === '') {
-            const items = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-            return res.json({ code: 200, data: items });
-        }
-        const items = await executeQuery(
-            'SELECT * FROM game_items WHERE item_name LIKE @keyword ORDER BY item_id DESC',
-            { keyword: `%${keyword.trim()}%` }
-        );
-        res.json({ code: 200, data: items });
-    } catch (err) {
-        console.error('搜索失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
+    const keyword = typeof req.query.keyword === 'string' ? req.query.keyword.trim() : '';
+    if (!keyword) return ok(res, await listItems());
+    const items = await executeQuery(
+        'SELECT * FROM game_items WHERE item_name LIKE @keyword ORDER BY item_id DESC',
+        { keyword: `%${keyword}%` }
+    );
+    ok(res, items);
 });
 
-// 新增道具
+// 新增
 router.post('/', async (req, res) => {
-    try {
-        const { item_name, seller, category_name, price, stock } = req.body;
-        if (!item_name || !seller || !category_name || price === undefined || stock === undefined) {
-            return res.status(400).json({ code: 400, message: '所有字段均为必填项' });
-        }
-        await executeQuery(
-            `INSERT INTO game_items (item_name, seller, category_name, price, stock) 
-             VALUES (@name, @seller, @category, @price, @stock)`,
-            { name: item_name, seller, category: category_name, price: parseFloat(price), stock: parseInt(stock) }
-        );
-        const items = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-        res.json({ code: 200, message: '上架成功', data: items });
-    } catch (err) {
-        console.error('上架失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
+    const data = parseItemPayload(req.body);
+    await executeQuery(
+        `INSERT INTO game_items (item_name, seller, category_name, price, stock, owner_type, source_type)
+         VALUES (@name, @seller, @category, @price, @stock, 'admin', 'admin')`,
+        { name: data.itemName, seller: data.seller, category: data.category, price: data.price, stock: data.stock }
+    );
+    ok(res, await listItems(), '上架成功');
 });
 
-// 编辑道具
-router.put('/:item_id', async (req, res) => {
-    try {
-        const { item_id } = req.params;
-        const { item_name, seller, category_name, price, stock } = req.body;
-        await executeQuery(
-            `UPDATE game_items SET 
-                item_name = @name, seller = @seller, category_name = @category, 
-                price = @price, stock = @stock 
-             WHERE item_id = @id`,
-            { id: parseInt(item_id), name: item_name, seller, category: category_name, price: parseFloat(price), stock: parseInt(stock) }
-        );
-        const items = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-        res.json({ code: 200, message: '更新成功', data: items });
-    } catch (err) {
-        console.error('更新失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
-});
-
-// 删除道具
-router.delete('/:item_id', async (req, res) => {
-    try {
-        const { item_id } = req.params;
-        await executeQuery('DELETE FROM game_items WHERE item_id = @id', { id: parseInt(item_id) });
-        const items = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-        res.json({ code: 200, message: '下架成功', data: items });
-    } catch (err) {
-        console.error('下架失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
-});
-
-// ========== 管理员下架道具（支持退回玩家背包） ==========
+// 管理员下架（先处理关联数据，避免外键报错）
 router.delete('/admin/remove/:item_id', async (req, res) => {
-    try {
-        const { item_id } = req.params;
+    const itemId = toInt(req.params.item_id, '道具ID', { min: 1 });
 
-        // 查道具
-        const items = await executeQuery(
-            'SELECT * FROM game_items WHERE item_id = @id',
-            { id: parseInt(item_id) }
-        );
+    const message = await withTransaction(async (transaction, bind) => {
+        const result = await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('SELECT * FROM game_items WITH (UPDLOCK, HOLDLOCK) WHERE item_id = @id');
+        const item = result.recordset[0];
+        if (!item) throw new HttpError(404, '道具不存在');
 
-        if (items.length === 0) {
-            return res.status(404).json({ code: 404, message: '道具不存在' });
-        }
-
-        const item = items[0];
-
-        // 如果是玩家上架的道具 → 退回背包
         if (item.owner_type === 'player' && item.owner_id) {
-            const existBackpack = await executeQuery(
-                `SELECT * FROM player_backpack 
-                 WHERE player_id = @player_id AND item_name = @name`,
-                { player_id: item.owner_id, name: item.item_name }
-            );
-
-            if (existBackpack.length > 0) {
-                await executeQuery(
-                    `UPDATE player_backpack SET quantity = quantity + @num 
-                     WHERE backpack_id = @id`,
-                    { id: existBackpack[0].backpack_id, num: item.stock }
-                );
-            } else {
-                await executeQuery(
-                    `INSERT INTO player_backpack (player_id, item_name, category_name, quantity) 
-                     VALUES (@player_id, @name, @category, @num)`,
-                    {
-                        player_id: item.owner_id,
-                        name: item.item_name,
-                        category: item.category_name,
-                        num: item.stock
-                    }
-                );
-            }
+            await addToBackpack(transaction, bind, Number(item.owner_id), item.item_name, item.category_name, Number(item.stock));
         }
 
-        //  先删补货记录，再删道具
-        await executeQuery(
-            'DELETE FROM restock_records WHERE item_id = @id',
-            { id: parseInt(item_id) }
-        );
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('DELETE FROM restock_records WHERE item_id = @id');
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('UPDATE trade_records SET item_id = NULL WHERE item_id = @id');
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('DELETE FROM game_items WHERE item_id = @id');
 
-        // 从商城删除
-        await executeQuery('DELETE FROM game_items WHERE item_id = @id', { id: parseInt(item_id) });
+        return item.owner_type === 'player' ? '已下架，道具已退回玩家背包' : '已下架';
+    });
 
-        // 返回最新道具列表
-        const allItems = await executeQuery('SELECT * FROM game_items ORDER BY item_id DESC');
-        res.json({
-            code: 200,
-            message: item.owner_type === 'player' ? '已下架，道具已退回玩家背包' : '已下架',
-            data: allItems
-        });
-    } catch (err) {
-        console.error('管理员下架失败:', err);
-        res.status(500).json({ code: 500, message: err.message });
-    }
+    ok(res, await listItems(), message);
+});
+
+// 编辑
+router.put('/:item_id', async (req, res) => {
+    const itemId = toInt(req.params.item_id, '道具ID', { min: 1 });
+    const data = parseItemPayload(req.body);
+
+    const existing = await executeQuery('SELECT item_id FROM game_items WHERE item_id = @id', { id: itemId });
+    if (existing.length === 0) throw new HttpError(404, '道具不存在');
+
+    await executeQuery(
+        `UPDATE game_items
+         SET item_name = @name, seller = @seller, category_name = @category,
+             price = @price, stock = @stock
+         WHERE item_id = @id`,
+        { id: itemId, name: data.itemName, seller: data.seller, category: data.category, price: data.price, stock: data.stock }
+    );
+    ok(res, await listItems(), '更新成功');
+});
+
+// 删除（无退回逻辑，仅管理员）
+router.delete('/:item_id', async (req, res) => {
+    const itemId = toInt(req.params.item_id, '道具ID', { min: 1 });
+
+    await withTransaction(async (transaction, bind) => {
+        const result = await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('SELECT item_id FROM game_items WITH (UPDLOCK, HOLDLOCK) WHERE item_id = @id');
+        if (result.recordset.length === 0) throw new HttpError(404, '道具不存在');
+
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('DELETE FROM restock_records WHERE item_id = @id');
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('UPDATE trade_records SET item_id = NULL WHERE item_id = @id');
+        await bind(transaction.request(), { id: { value: itemId, type: sql.Int } })
+            .query('DELETE FROM game_items WHERE item_id = @id');
+    });
+
+    ok(res, await listItems(), '下架成功');
 });
 
 module.exports = router;
