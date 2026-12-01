@@ -100,14 +100,14 @@ const handleLogin = async () => {
         if (role === 'admin') {
             const res = await adminLogin({ admin_account: account, admin_pwd: pwd });
             const data = res.data || {};
-            setAuth({ role: 'admin', id: data.id, name: data.admin_name, account: data.admin_account }, data.token);
+            setAuth({ role: 'admin', id: data.id, admin_name: data.admin_name, name: data.admin_name, account: data.admin_account }, data.token);
             ElMessage.success('管理员登录成功，欢迎回来！');
             router.push('/items');
         } else {
             const res = await playerLogin({ player_account: account, player_pwd: pwd });
             const data = res.data || {};
             setAuth(
-                { role: 'player', id: data.player_id, name: data.player_name, account: data.player_account, gold: data.gold },
+                { role: 'player', id: data.player_id, player_id: data.player_id, player_name: data.player_name, name: data.player_name, account: data.player_account, gold: data.gold },
                 data.token
             );
             ElMessage.success(`玩家登录成功，欢迎 ${data.player_name}！`);

@@ -31,8 +31,9 @@ app.use((req, res, next) => {
 
 // 路由
 app.use('/api/admin', adminRoutes);
-app.use('/api/item', itemRoutes);
+// 注意：category 必须挂在 /api/item 之前，否则会被 item 路由的管理员中间件拦截
 app.use('/api/item/category', categoryRoutes);
+app.use('/api/item', itemRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/player', playerRoutes);
 
