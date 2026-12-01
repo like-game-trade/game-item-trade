@@ -2,12 +2,7 @@
 import request from './index';
 
 // 查询所有道具
-export const getItemList = () => {
-    return request({
-        url: '/item',
-        method: 'GET'
-    });
-};
+export const getItemList = (params) => request({ url: '/item', method: 'GET', params });
 
 // 模糊搜索道具
 export const searchItems = (keyword) => {

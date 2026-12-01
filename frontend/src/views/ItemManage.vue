@@ -57,7 +57,7 @@
                 style="width: 100%"
                 v-loading="loading"
             >
-                <el-table-column type="index" label="序号" width="60" align="center" />
+                <el-table-column type="index" label="序号" width="70" align="center" :index="(i) => (itemPage - 1) * itemPageSize + i + 1" />
                 <el-table-column prop="item_id" label="道具ID" width="100" align="center" />
                 <el-table-column prop="item_name" label="道具名称" min-width="150" />
                 <el-table-column prop="seller" label="出售者" width="120" align="center" />
@@ -93,8 +93,21 @@
             </el-table>
 
             <!-- 数据统计 -->
+                        <!-- 数据统计 -->
             <div class="stats">
-                🎯 共 {{ tableData.length }} 件道具
+                🎯 共 {{ itemTotal }} 件道具（第 {{ itemPage }} / {{ itemTotalPages }} 页）
+            </div>
+            <div style="display:flex;justify-content:center;margin-top:16px;">
+                <el-pagination
+                    background
+                    layout="total, sizes, prev, pager, next, jumper"
+                    :total="itemTotal"
+                    :current-page="itemPage"
+                    :page-size="itemPageSize"
+                    :page-sizes="[10, 20, 50]"
+                    @current-change="onItemPageChange"
+                    @size-change="onItemSizeChange"
+                />
             </div>
         </div>
 
@@ -191,6 +204,10 @@ const adminName = computed(() => {
 // 表格数据
 const tableData = ref([]);
 const searchKeyword = ref('');
+const itemPage = ref(1);
+const itemPageSize = ref(10);
+const itemTotal = ref(0);
+const itemTotalPages = ref(1);
 
 // 分类列表
 const categoryList = ref([]);
@@ -227,12 +244,21 @@ const itemRules = {
 };
 
 // 加载道具列表
-const loadItems = async () => {
+const loadItems = async (page = itemPage.value) => {
     loading.value = true;
     try {
-        const res = await getItemList();
+        const res = await getItemList({
+            page,
+            pageSize: itemPageSize.value,
+            keyword: searchKeyword.value.trim() || undefined
+        });
         if (res.code === 200) {
-            tableData.value = res.data || [];
+            const data = res.data || {};
+            tableData.value = data.list || [];
+            itemTotal.value = data.total || 0;
+            itemPage.value = data.page || page;
+            itemTotalPages.value = data.totalPages || 1;
+            itemPageSize.value = data.pageSize || itemPageSize.value;
         }
     } catch (error) {
         console.error('加载道具失败:', error);
@@ -240,6 +266,23 @@ const loadItems = async () => {
     } finally {
         loading.value = false;
     }
+};
+
+const onItemPageChange = (page) => {
+    loadItems(page);
+};
+
+const onItemSizeChange = (size) => {
+    itemPageSize.value = size;
+    loadItems(1);
+};
+
+const handleSearch = () => {
+    loadItems(1);
+};
+const resetSearch = () => {
+    searchKeyword.value = '';
+    loadItems(1);
 };
 
 // 加载分类列表
@@ -255,31 +298,10 @@ const loadCategories = async () => {
 };
 
 // 搜索
-const handleSearch = async () => {
-    const keyword = searchKeyword.value.trim();
-    if (!keyword) {
-        await loadItems();
-        return;
-    }
-    loading.value = true;
-    try {
-        const res = await searchItems(keyword);
-        if (res.code === 200) {
-            tableData.value = res.data || [];
-        }
-    } catch (error) {
-        console.error('搜索失败:', error);
-        ElMessage.error('搜索失败，请重试');
-    } finally {
-        loading.value = false;
-    }
-};
+
 
 // 重置搜索
-const resetSearch = () => {
-    searchKeyword.value = '';
-    loadItems();
-};
+
 
 // 跳转到分类管理
 const goToCategory = () => {
@@ -342,11 +364,8 @@ const handleSubmit = async () => {
         if (res.code === 200) {
             ElMessage.success(isEdit.value ? '更新成功' : '上架成功');
             dialogVisible.value = false;
-            if (res.data) {
-                tableData.value = res.data;
-            } else {
-                await loadItems();
-            }
+            await loadItems(itemPage.value);
+                if (tableData.value.length === 0 && itemPage.value > 1) await loadItems(itemPage.value - 1);
         }
     } catch (error) {
         console.error('提交失败:', error);
@@ -372,11 +391,8 @@ const handleDelete = (row) => {
             const res = await adminRemoveItem(row.item_id);
             if (res.code === 200) {
                 ElMessage.success(res.message || '下架成功');
-                if (res.data) {
-                    tableData.value = res.data;
-                } else {
-                    await loadItems();
-                }
+                await loadItems(itemPage.value);
+                if (tableData.value.length === 0 && itemPage.value > 1) await loadItems(itemPage.value - 1);
             }
         } catch (error) {
             console.error('下架失败:', error);

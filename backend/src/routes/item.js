@@ -27,8 +27,55 @@ async function listItems() {
 
 // 查询全部
 router.get('/', async (req, res) => {
-    ok(res, await listItems());
+    const keyword = typeof req.query.keyword === 'string' ? req.query.keyword.trim() : '';
+    const hasPage = req.query.page !== undefined;
+
+    // 兼容旧调用（如交易管理里的道具下拉框）：不传 page 时仍返回数组
+    if (!hasPage) {
+        const items = keyword
+            ? await executeQuery(
+                'SELECT * FROM game_items WHERE item_name LIKE @keyword ORDER BY item_id DESC',
+                { keyword: `%${keyword}%` }
+            )
+            : await listItems();
+        return ok(res, items);
+    }
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number.parseInt(req.query.pageSize, 10) || 10));
+    const startRow = (page - 1) * pageSize + 1;
+    const endRow = page * pageSize;
+    const where = keyword ? 'WHERE item_name LIKE @keyword' : '';
+    const params = keyword ? { keyword: `%${keyword}%` } : {};
+
+    const countRows = await executeQuery(`SELECT COUNT(*) AS total FROM game_items ${where}`, params);
+    const total = Number(countRows[0].total);
+
+    const rows = await executeQuery(
+        `WITH numbered AS (
+            SELECT *, ROW_NUMBER() OVER (ORDER BY item_id DESC) AS row_num
+            FROM game_items ${where}
+        )
+        SELECT * FROM numbered WHERE row_num BETWEEN @startRow AND @endRow`,
+        { ...params, startRow, endRow }
+    );
+
+    const list = rows.map((row) => {
+        const item = { ...row };
+        delete item.row_num;
+        return item;
+    });
+
+    ok(res, {
+        list,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        keyword
+    });
 });
+
 
 // 搜索
 router.get('/search', async (req, res) => {
