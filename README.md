@@ -1,0 +1,113 @@
+# 游戏道具交易系统（Game Item Trade System）
+
+一个面向玩家与管理员的双端游戏道具交易平台：玩家可以浏览商城、购买/上架道具、管理背包；管理员可以管理道具、分类、交易记录与玩家账号。
+
+> 毕业设计项目 · Vue 3 + Element Plus + Express + SQL Server
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 前端 | Vue 3、Vue Router 4、Element Plus、Vite、Axios |
+| 后端 | Node.js 20+、Express 5、mssql、jsonwebtoken、bcryptjs |
+| 数据库 | SQL Server（开发环境为 2008 R2，兼容更高版本） |
+| 鉴权 | JWT（Bearer Token），角色分为 admin / player |
+
+## 目录结构
+
+```
+GameItemTrade/
+├── frontend/                     # 前端（Vue 3 + Vite）
+│   ├── src/
+│   │   ├── api/                  # 接口封装（axios 实例 + 拦截器）
+│   │   ├── router/               # 路由与登录守卫
+│   │   ├── utils/                # 登录态（auth）与格式化工具
+│   │   └── views/                # 登录/注册/道具/分类/交易/玩家管理/玩家中心
+│   └── vite.config.js
+├── backend/                      # 后端（Express）
+│   ├── src/
+│   │   ├── config/               # 数据库连接、JWT 密钥
+│   │   ├── middleware/auth.js    # 鉴权中间件（角色 / 归属校验）
+│   │   ├── routes/               # admin / item / category / trade / player
+│   │   ├── services/             # 交易领域服务（事务 + 行锁）
+│   │   └── utils/                # 统一响应与参数校验
+│   └── test/run-api-tests.js     # 接口回归测试（30 个用例）
+└── db/
+    ├── 01_security_and_integrity.sql   # 安全/完整性迁移脚本
+    └── game_trade_db_schema.sql        # 由真实库反向生成的完整建库脚本
+```
+
+## 快速开始
+
+### 1. 数据库
+
+在 SSMS 中打开并执行：
+
+```sql
+-- 方式一：完整建库（含表结构、约束、索引、外键、测试账号）
+db/game_trade_db_schema.sql
+
+-- 方式二：已有数据库，只补安全约束与索引
+db/01_security_and_integrity.sql
+```
+
+默认连接配置（可通过环境变量覆盖）：
+
+| 变量 | 默认值 |
+|---|---|
+| `DB_USER` | sa |
+| `DB_PASSWORD` | 123456 |
+| `DB_SERVER` | localhost |
+| `DB_NAME` | game_trade_db |
+| `DB_PORT` | 1433 |
+| `JWT_SECRET` | 未设置时自动生成到 `backend/data/jwt.secret` |
+
+### 2. 后端
+
+```bash
+cd backend
+npm install
+npm run start        # 或 npm run dev（nodemon）
+```
+
+启动后访问 `http://localhost:3000/api/health` 应返回 `{"code":200}`。
+
+### 3. 前端
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+浏览器打开 Vite 输出的地址（默认 `http://localhost:5173`；被占用时会自动切到 5174，后端已允许本机任意端口的 CORS）。
+
+## 测试账号
+
+| 角色 | 账号 | 密码 |
+|---|---|---|
+| 管理员 | admin12345 | 12345 |
+| 玩家 | player12345 | 12345 |
+
+> 其它历史测试账号（player1 / player / admin）密码为 `123456`。
+
+## 主要功能
+
+- **玩家端**：注册登录、商城（分页 10/页、宝物分类优先、分类筛选）、购买道具（自动进背包）、从背包上架、补货、下架退回背包、交易记录。
+- **管理端**：道具管理（分页、搜索、上架/编辑/下架）、分类管理（引用校验）、交易与补货记录、玩家管理（注销并级联清理）。
+- **安全与一致性**：JWT 鉴权与角色/归属校验、购买流程事务化（UPDLOCK 行锁，防超卖/防半扣款）、金币非负约束、统一错误响应（不泄露 SQL）。
+
+## 接口回归测试
+
+```bash
+cd backend
+npm run test:api
+```
+
+覆盖：未登录 401、越权 403、匿名注册管理员、并发抢购、并发透支、非法参数、404/409、错误脱敏等 30 个用例。
+
+## 已知限制
+
+- 交易记录、补货记录、玩家管理列表尚未分页（数据量小时影响不大）。
+- 未接入 HTTPS 与接口限流。
+- 开发环境使用 SQL Server 2008 R2，生产建议升级到受支持的版本。
