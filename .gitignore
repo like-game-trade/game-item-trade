@@ -1,4 +1,7 @@
 node_modules/
 data/
 *.log
-_backup_before_fix_*/_export/
+
+# 本地快照备份与源码导出（不纳入版本库）
+_backup_before_fix_*/
+_export/
