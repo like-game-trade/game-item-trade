@@ -51,12 +51,12 @@ db/game_trade_db_schema.sql
 db/01_security_and_integrity.sql
 ```
 
-默认连接配置（可通过环境变量覆盖）：
+连接配置写在 `backend/.env`（或系统环境变量），模板见 `backend/.env.example`，**不随仓库提交**：
 
 | 变量 | 默认值 |
 |---|---|
-| `DB_USER` | sa |
-| `DB_PASSWORD` | 123456 |
+| `DB_USER` | （必填，源码不设默认值） |
+| `DB_PASSWORD` | （必填，源码不设默认值） |
 | `DB_SERVER` | localhost |
 | `DB_NAME` | game_trade_db |
 | `DB_PORT` | 1433 |

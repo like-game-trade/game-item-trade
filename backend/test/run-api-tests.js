@@ -3,6 +3,7 @@
 //   node test/run-api-tests.js
 // 前置：后端已启动（默认 http://localhost:3000），且已执行 db/01_security_and_integrity.sql
 
+require('../src/config/env'); // 读取 backend/.env，避免在源码里写死数据库口令
 const http = require('http');
 
 const BASE = { host: 'localhost', port: Number(process.env.TEST_PORT || 3000) };
@@ -205,8 +206,8 @@ async function main() {
     try {
         const sql = require('mssql');
         const pool = await sql.connect({
-            user: process.env.DB_USER || 'sa',
-            password: process.env.DB_PASSWORD || '123456',
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
             server: process.env.DB_SERVER || 'localhost',
             database: process.env.DB_NAME || 'game_trade_db',
             port: Number(process.env.DB_PORT || 1433),

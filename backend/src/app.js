@@ -1,4 +1,5 @@
 // src/app.js
+require('./config/env'); // 加载 backend/.env（无该文件时沿用系统环境变量）
 const express = require('express');
 const cors = require('cors');
 

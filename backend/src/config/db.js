@@ -1,11 +1,21 @@
 // src/config/db.js
 // 数据库连接（SQL Server）+ 参数绑定 + 事务封装
 
+require('./env'); // 读取 backend/.env（无该文件时沿用系统环境变量）
 const sql = require('mssql');
 
+// 数据库账号与口令只从环境变量读取（见 backend/.env.example），源码中不留明文
+const { DB_USER, DB_PASSWORD } = process.env;
+const missingEnvKeys = [];
+if (!DB_USER) missingEnvKeys.push('DB_USER');
+if (!DB_PASSWORD) missingEnvKeys.push('DB_PASSWORD');
+if (missingEnvKeys.length) {
+    throw new Error('缺少数据库配置：' + missingEnvKeys.join('、') + '，请将 backend/.env.example 复制为 backend/.env 并填写后重启服务');
+}
+
 const dbConfig = {
-    user: process.env.DB_USER || 'sa',
-    password: process.env.DB_PASSWORD || '123456',
+    user: DB_USER,
+    password: DB_PASSWORD,
     server: process.env.DB_SERVER || 'localhost',
     database: process.env.DB_NAME || 'game_trade_db',
     port: Number(process.env.DB_PORT || 1433),
