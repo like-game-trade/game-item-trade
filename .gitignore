@@ -1,4 +1,4 @@
 node_modules/
 data/
 *.log
-_backup_before_fix_*/
+_backup_before_fix_*/_export/
