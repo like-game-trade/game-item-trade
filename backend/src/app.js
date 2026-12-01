@@ -15,8 +15,23 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
 // 跨域
+// 只放行本机来源（localhost / 127.0.0.1 / ::1），端口不限：
+// Vite 端口被占用时会自动切到 5174、5175…，写死端口会导致浏览器 CORS 直接拦截
+const localOrigin = (origin, callback) => {
+    if (!origin) return callback(null, true);
+    try {
+        const hostname = new URL(origin).hostname;
+        if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname)) {
+            return callback(null, true);
+        }
+    } catch (err) {
+        // 非法 Origin 走下面拒绝分支
+    }
+    return callback(null, false);
+};
+
 app.use(cors({
-    origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin: localOrigin,
     credentials: true
 }));
 
