@@ -144,11 +144,8 @@ const handleDeletePlayer = (row) => {
             const res = await deletePlayer(row.player_id);
             if (res.code === 200) {
                 ElMessage.success(res.message || '注销成功');
-                if (res.data) {
-                    playerList.value = res.data;
-                } else {
-                    await loadPlayers();
-                }
+                playerList.value = (res.data && res.data.players) || [];
+                await loadPlayers();
             }
         } catch (error) {
             console.error('注销失败:', error);

@@ -21,7 +21,7 @@ export const playerDeleteItem = (itemId) => unsellToBackpack(itemId);
 
 // ========== 补货 / 商城 / 购买 ==========
 export const playerRestock = (itemId, quantity) => request({ url: `/player/restock/${itemId}`, method: 'PUT', data: { quantity } });
-export const getShopItems = (playerId) => request({ url: `/player/shop/${playerId}`, method: 'GET' });
+export const getShopItems = (playerId, params) => request({ url: '/player/shop/' + playerId, method: 'GET', params });
 export const playerBuy = (data) => request({ url: '/player/buy', method: 'POST', data });
 
 // ========== 交易记录 ==========

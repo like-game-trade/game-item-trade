@@ -103,15 +103,51 @@ router.get('/my-trades/:player_id', playerOnly, requireSelf(), async (req, res) 
 
 // ========== 商城列表 ==========
 router.get('/shop/:player_id', playerOnly, requireSelf(), async (req, res) => {
-    const items = await executeQuery(
-        `SELECT * FROM game_items
-         WHERE stock > 0
-           AND NOT (owner_id = @id AND owner_type = 'player')
-         ORDER BY item_id DESC`,
-        { id: req.user.id }
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number.parseInt(req.query.pageSize, 10) || 10));
+    const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const startRow = (page - 1) * pageSize + 1;
+    const endRow = page * pageSize;
+
+    const conditions = ["stock > 0", "NOT (owner_id = @id AND owner_type = 'player')"];
+    const params = { id: req.user.id };
+    if (category) {
+        conditions.push('category_name = @category');
+        params.category = category;
+    }
+    const where = conditions.join(' AND ');
+
+    const countRows = await executeQuery(`SELECT COUNT(*) AS total FROM game_items WHERE ${where}`, params);
+    const total = Number(countRows[0].total);
+
+    const rows = await executeQuery(
+        `WITH numbered AS (
+            SELECT *, ROW_NUMBER() OVER (
+                ORDER BY CASE WHEN category_name = @favorite THEN 0 ELSE 1 END, item_id DESC
+            ) AS row_num
+            FROM game_items
+            WHERE ${where}
+        )
+        SELECT * FROM numbered WHERE row_num BETWEEN @startRow AND @endRow`,
+        { ...params, favorite: '宝物', startRow, endRow }
     );
-    ok(res, items);
+
+    const list = rows.map((row) => {
+        const item = { ...row };
+        delete item.row_num;
+        return item;
+    });
+
+    ok(res, {
+        list,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+        category
+    });
 });
+
 
 // ========== 购买（buyer_id 以 token 为准） ==========
 router.post('/buy', playerOnly, async (req, res) => {

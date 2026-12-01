@@ -76,8 +76,26 @@
 
                 <!-- 商城 -->
                 <el-tab-pane label="🏪 商城" name="shop">
+                    <div class="toolbar" style="justify-content: space-between; align-items: center;">
+                        <el-select
+                            v-model="shopCategory"
+                            placeholder="全部分类"
+                            clearable
+                            style="width: 180px"
+                            @change="onShopCategoryChange"
+                        >
+                            <el-option label="全部分类" value="" />
+                            <el-option
+                                v-for="item in categoryList"
+                                :key="item.cate_id"
+                                :label="item.cate_name"
+                                :value="item.cate_name"
+                            />
+                        </el-select>
+                        <span style="color:#999;font-size:13px;">默认「宝物」分类优先排序</span>
+                    </div>
                     <el-table :data="shopItems" stripe border v-loading="shopLoading">
-                        <el-table-column type="index" label="序号" width="60" align="center" />
+                        <el-table-column type="index" label="序号" width="60" align="center" :index="(i) => (shopPage - 1) * shopPageSize + i + 1" />
                         <el-table-column prop="item_id" label="道具ID" width="80" align="center" />
                         <el-table-column prop="item_name" label="道具名称" min-width="130" />
                         <el-table-column prop="seller" label="出售者" width="120" align="center" />
@@ -101,7 +119,19 @@
                             </template>
                         </el-table-column>
                     </el-table>
-                    <div class="stats">🏪 共 {{ shopItems.length }} 件可购买道具</div>
+                    <div class="stats">🏪 共 {{ shopTotal }} 件可购买道具（第 {{ shopPage }} / {{ shopTotalPages }} 页）</div>
+                    <div style="display:flex;justify-content:center;margin-top:16px;">
+                        <el-pagination
+                            background
+                            layout="total, sizes, prev, pager, next, jumper"
+                            :total="shopTotal"
+                            :current-page="shopPage"
+                            :page-size="shopPageSize"
+                            :page-sizes="[10, 20, 50]"
+                            @current-change="onShopPageChange"
+                            @size-change="onShopSizeChange"
+                        />
+                    </div>
                 </el-tab-pane>
 
                 <!-- 交易记录 -->
@@ -306,6 +336,11 @@ const buyLoading = ref(false);
 const activeTab = ref('myItems');
 const myItems = ref([]);
 const shopItems = ref([]);
+const shopPage = ref(1);
+const shopPageSize = ref(10);
+const shopTotal = ref(0);
+const shopTotalPages = ref(1);
+const shopCategory = ref('');
 const tradeRecords = ref([]);
 const categoryList = ref([]);
 const backpackItems = ref([]);		//背包
@@ -374,19 +409,41 @@ const loadMyItems = async () => {
 };
 
 // ========== 加载商城 ==========
-const loadShop = async () => {
+const loadShop = async (page = shopPage.value) => {
     if (!playerId.value) return;
     shopLoading.value = true;
     try {
-        const res = await getShopItems(playerId.value);
+        const res = await getShopItems(playerId.value, {
+            page,
+            pageSize: shopPageSize.value,
+            category: shopCategory.value || undefined
+        });
         if (res.code === 200) {
-            shopItems.value = res.data || [];
+            const data = res.data || {};
+            shopItems.value = data.list || [];
+            shopTotal.value = data.total || 0;
+            shopPage.value = data.page || page;
+            shopTotalPages.value = data.totalPages || 1;
+            shopPageSize.value = data.pageSize || shopPageSize.value;
         }
     } catch (error) {
         console.error('加载商城失败:', error);
     } finally {
         shopLoading.value = false;
     }
+};
+
+const onShopPageChange = (page) => {
+    loadShop(page);
+};
+
+const onShopSizeChange = (size) => {
+    shopPageSize.value = size;
+    loadShop(1);
+};
+
+const onShopCategoryChange = () => {
+    loadShop(1);
 };
 
 // ========== 加载交易记录 ==========
@@ -435,7 +492,7 @@ const loadCategories = async () => {
 
 // ========== 标签切换 ==========
 const handleTabChange = (tab) => {
-    if (tab === 'shop') loadShop();
+    if (tab === 'shop') loadShop(1);
     if (tab === 'records') loadTradeRecords();
     if (tab === 'backpack') loadBackpack();
 };
@@ -606,7 +663,8 @@ const handleBuyConfirm = async () => {
             }
 
             // 3. 刷新商城、我的道具、交易记录
-            await loadShop();
+            await loadShop(shopPage.value);
+            if (shopItems.value.length === 0 && shopPage.value > 1) await loadShop(shopPage.value - 1);
             await loadMyItems();
             await loadTradeRecords();
         }
