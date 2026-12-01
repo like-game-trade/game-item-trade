@@ -278,6 +278,7 @@ import {
     getShopItems,
     playerBuy,
     getMyTrades,
+    getMe,
 	getBackpack,           // ← 背包
 	sellFromBackpack,      // ← 背包
 	unsellToBackpack       // ← 背包
@@ -434,15 +435,9 @@ const loadCategories = async () => {
 
 // ========== 标签切换 ==========
 const handleTabChange = (tab) => {
-    if (tab === 'shop' && shopItems.value.length === 0) {
-        loadShop();
-    }
-    if (tab === 'records' && tradeRecords.value.length === 0) {
-        loadTradeRecords();
-    }
-	if (tab === 'backpack' && backpackItems.value.length === 0) {
-	        loadBackpack();   // ←背包
-	}
+    if (tab === 'shop') loadShop();
+    if (tab === 'records') loadTradeRecords();
+    if (tab === 'backpack') loadBackpack();
 };
 
 // ========== 上架 ==========
@@ -632,11 +627,26 @@ const handleLogout = () => {
 };
 
 // ========== 生命周期 ==========
+const refreshMe = async () => {
+    try {
+        const res = await getMe();
+        if (res.code === 200 && res.data) {
+            playerGold.value = res.data.gold;
+            const info = JSON.parse(sessionStorage.getItem('playerInfo') || '{}');
+            info.gold = res.data.gold;
+            sessionStorage.setItem('playerInfo', JSON.stringify(info));
+        }
+    } catch (error) {
+        // interceptor already shows the message
+    }
+};
+
 onMounted(() => {
     loadPlayerInfo();
     loadMyItems();
     loadCategories();
-	loadBackpack();   // ← 新增，进页面就加载背包
+    loadBackpack();
+    refreshMe();
 });
 
 // ========== 从背包上架弹窗 ==========
