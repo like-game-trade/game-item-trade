@@ -1,7 +1,8 @@
 /* ===================================================================
  * backgrounds.css —— 每页独立的动画背景
- * 思路：多层叠加（底色渐变 / 光晕 / 符文环 / 网格地面 / 浮尘 / 扫光 / 暗角）
- * 全部只动 transform、opacity，GPU 友好；尊重"减少动态效果"设置
+ * 结构：底色渐变 / 光晕 / 符文环 / 网格地面 / 浮尘 / 扫光 / 暗角
+ * 所有主题共用同一套图层，靠 CSS 变量 + 少量变体覆盖换风格
+ * 只动 transform、opacity，GPU 友好；尊重"减少动态效果"设置
  * =================================================================== */
 
 .animated-bg {
@@ -10,7 +11,20 @@
     z-index: var(--z-bg, 0);
     overflow: hidden;
     pointer-events: none;
-    background: var(--bg-deep, #070311);
+    background: var(--bg-3, #06020f);
+
+    /* 默认（portal）：魔法传送门 */
+    --bg-1: #0a0420;
+    --bg-2: #120833;
+    --bg-3: #06020f;
+    --tint-1: rgba(76, 41, 138, 0.55);
+    --tint-2: rgba(34, 211, 238, 0.16);
+    --tint-3: rgba(244, 114, 182, 0.16);
+    --glow: rgba(139, 92, 246, 0.28);
+    --ring-1: rgba(167, 139, 250, 0.35);
+    --ring-2: rgba(34, 211, 238, 0.22);
+    --ring-3: rgba(244, 114, 182, 0.16);
+    --grid-line: rgba(196, 174, 255, 0.75);
 }
 
 .animated-bg .layer {
@@ -18,65 +32,64 @@
     inset: 0;
 }
 
-/* ---------- 通用：魔法传送门（登录页） ---------- */
-.variant-portal .bg-base {
+.animated-bg .bg-base {
     background:
-        radial-gradient(circle at 50% 42%, rgba(76, 41, 138, 0.55), transparent 62%),
-        radial-gradient(circle at 18% 82%, rgba(34, 211, 238, 0.16), transparent 55%),
-        radial-gradient(circle at 82% 18%, rgba(244, 114, 182, 0.16), transparent 52%),
-        linear-gradient(180deg, #0a0420 0%, #120833 48%, #06020f 100%);
+        radial-gradient(circle at 50% 42%, var(--tint-1), transparent 62%),
+        radial-gradient(circle at 18% 82%, var(--tint-2), transparent 55%),
+        radial-gradient(circle at 82% 18%, var(--tint-3), transparent 52%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 48%, var(--bg-3) 100%);
 }
 
-.variant-portal .bg-glow {
-    background: radial-gradient(circle at 50% 44%, rgba(139, 92, 246, 0.28), transparent 46%);
-    animation: bgk-breathe 9s ease-in-out infinite;
+.animated-bg .bg-glow {
+    background: radial-gradient(circle at 50% 44%, var(--glow), transparent 46%);
+    animation: bgk-breathe 14s ease-in-out infinite;
 }
 
-.variant-portal .ring {
+.animated-bg .ring {
     position: absolute;
     top: 42%;
     left: 50%;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    border: 1px dashed rgba(167, 139, 250, 0.35);
-    box-shadow: 0 0 40px rgba(139, 92, 246, 0.22), inset 0 0 40px rgba(139, 92, 246, 0.12);
+    border: 1px dashed var(--ring-1);
+    box-shadow: 0 0 40px var(--ring-1), inset 0 0 40px rgba(139, 92, 246, 0.12);
 }
 
-.variant-portal .ring-1 {
+.animated-bg .ring-1 {
     width: 460px;
     height: 460px;
-    animation: bgk-spin 46s linear infinite;
+    animation: bgk-spin 72s linear infinite;
 }
 
-.variant-portal .ring-2 {
+.animated-bg .ring-2 {
     width: 660px;
     height: 660px;
     border-style: solid;
-    border-color: rgba(34, 211, 238, 0.22);
-    animation: bgk-spin-reverse 68s linear infinite;
+    border-color: var(--ring-2);
+    animation: bgk-spin-reverse 104s linear infinite;
 }
 
-.variant-portal .ring-3 {
+.animated-bg .ring-3 {
     width: 900px;
     height: 900px;
-    border-color: rgba(244, 114, 182, 0.16);
-    animation: bgk-spin 96s linear infinite;
+    border-color: var(--ring-3);
+    animation: bgk-spin 150s linear infinite;
 }
 
 /* 网格地面：透视 + 向前流动 */
-.variant-portal .bg-grid {
+.animated-bg .bg-grid {
     top: auto;
     bottom: -6vh;
     height: 74vh;
     background-image:
-        linear-gradient(rgba(196, 174, 255, 0.75) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(196, 174, 255, 0.75) 1px, transparent 1px);
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
     background-size: 64px 64px;
     transform: perspective(420px) rotateX(48deg);
     transform-origin: center bottom;
     mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.15) 82%, transparent 96%);
     -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.15) 82%, transparent 96%);
-    animation: bgk-grid-flow 5s linear infinite;
+    animation: bgk-grid-flow 8s linear infinite;
 }
 
 /* 浮尘光点 */
@@ -90,18 +103,180 @@
     animation-iteration-count: infinite;
 }
 
-/* 斜向扫光 */
-.variant-portal .bg-sweep {
+.animated-bg .bg-sweep {
     background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.05) 50%, transparent 58%);
     background-size: 220% 100%;
-    animation: bgk-sweep 11s ease-in-out infinite;
+    animation: bgk-sweep 18s ease-in-out infinite;
 }
 
-.variant-portal .bg-vignette {
+.animated-bg .bg-vignette {
     background: radial-gradient(circle at 50% 48%, transparent 46%, rgba(2, 0, 8, 0.68) 100%);
 }
 
-/* ---------- 关键帧 ---------- */
+/* CRT 扫描线：复古显示器质感（很低调） */
+.animated-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    opacity: 0.32;
+    mix-blend-mode: multiply;
+}
+
+/* ===================================================================
+ * 主题变体
+ * =================================================================== */
+
+/* 占星台（注册页）：星云 + 星点，无网格 */
+.variant-astral {
+    --bg-1: #04101e;
+    --bg-2: #0a1d33;
+    --bg-3: #020912;
+    --tint-1: rgba(30, 90, 140, 0.5);
+    --tint-2: rgba(34, 211, 238, 0.18);
+    --tint-3: rgba(129, 140, 248, 0.16);
+    --glow: rgba(56, 189, 248, 0.22);
+}
+
+.variant-astral .bg-grid {
+    display: none;
+}
+
+.variant-astral .ring {
+    border-style: dotted;
+    opacity: 0.5;
+}
+
+/* 赛博市集（玩家中心）：青蓝色 + 网格 + 强扫光 */
+.variant-market {
+    --bg-1: #03101f;
+    --bg-2: #071f38;
+    --bg-3: #01070f;
+    --tint-1: rgba(14, 116, 144, 0.45);
+    --tint-2: rgba(34, 211, 238, 0.2);
+    --tint-3: rgba(59, 130, 246, 0.18);
+    --glow: rgba(34, 211, 238, 0.22);
+    --grid-line: rgba(103, 232, 249, 0.75);
+}
+
+.variant-market .ring {
+    border-color: rgba(34, 211, 238, 0.18);
+    border-style: solid;
+}
+
+.variant-market .bg-sweep {
+    background: linear-gradient(115deg, transparent 40%, rgba(34, 211, 238, 0.09) 50%, transparent 60%);
+    background-size: 220% 100%;
+}
+
+/* 铁匠熔炉（道具管理）：暗红棕 + 火星上升，无网格 */
+.variant-forge {
+    --bg-1: #1a0703;
+    --bg-2: #351005;
+    --bg-3: #0d0402;
+    --tint-1: rgba(180, 60, 10, 0.5);
+    --tint-2: rgba(251, 146, 60, 0.18);
+    --tint-3: rgba(239, 68, 68, 0.14);
+    --glow: rgba(249, 115, 22, 0.3);
+}
+
+.variant-forge .bg-grid {
+    display: none;
+}
+
+.variant-forge .ring {
+    border-color: rgba(251, 146, 60, 0.16);
+}
+
+.variant-forge .mote {
+    background: #ffb066;
+    box-shadow: 0 0 12px rgba(255, 120, 40, 0.95);
+}
+
+.variant-forge .bg-vignette {
+    background: radial-gradient(circle at 50% 78%, transparent 30%, rgba(10, 3, 1, 0.8) 100%);
+}
+
+/* 水晶阁（分类管理）：紫水晶 + 悬浮碎片 */
+.variant-crystal {
+    --bg-1: #0b0420;
+    --bg-2: #1d0a3d;
+    --bg-3: #050110;
+    --tint-1: rgba(109, 40, 217, 0.5);
+    --tint-2: rgba(236, 72, 153, 0.16);
+    --tint-3: rgba(139, 92, 246, 0.2);
+    --glow: rgba(192, 132, 252, 0.26);
+}
+
+.variant-crystal .bg-grid {
+    display: none;
+}
+
+.variant-crystal .ring {
+    border-style: solid;
+    border-color: rgba(216, 180, 254, 0.2);
+    border-radius: 22% 78% 62% 38% / 43% 34% 66% 57%;
+}
+
+.variant-crystal .ring-1 {
+    animation: bgk-spin 88s linear infinite;
+}
+
+/* 卷轴账房（交易管理）：暗金 + 符文流动 */
+.variant-ledger {
+    --bg-1: #130e02;
+    --bg-2: #2a2008;
+    --bg-3: #0a0702;
+    --tint-1: rgba(146, 100, 10, 0.45);
+    --tint-2: rgba(251, 191, 36, 0.16);
+    --tint-3: rgba(180, 83, 9, 0.16);
+    --glow: rgba(251, 191, 36, 0.2);
+    --grid-line: rgba(253, 224, 71, 0.6);
+}
+
+.variant-ledger .ring {
+    border-color: rgba(251, 191, 36, 0.16);
+    border-style: dashed;
+}
+
+.variant-ledger .mote {
+    background: #ffd980;
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+}
+
+/* 公会大厅（玩家管理）：深青绿 + 光柱 */
+.variant-guild {
+    --bg-1: #03150f;
+    --bg-2: #062a1e;
+    --bg-3: #010906;
+    --tint-1: rgba(6, 95, 70, 0.5);
+    --tint-2: rgba(52, 211, 153, 0.18);
+    --tint-3: rgba(20, 184, 166, 0.14);
+    --glow: rgba(52, 211, 153, 0.2);
+    --grid-line: rgba(110, 231, 183, 0.55);
+}
+
+.variant-guild .ring {
+    border-color: rgba(52, 211, 153, 0.16);
+    border-style: solid;
+}
+
+.variant-guild .bg-sweep {
+    background: repeating-linear-gradient(100deg, transparent 0 80px, rgba(52, 211, 153, 0.06) 80px 120px);
+    background-size: 400px 100%;
+    animation: bgk-sweep 22s linear infinite;
+}
+
+/* ===================================================================
+ * 关键帧
+ * =================================================================== */
 @keyframes bgk-spin {
     from { transform: translate(-50%, -50%) rotate(0deg); }
     to { transform: translate(-50%, -50%) rotate(360deg); }
@@ -141,21 +316,4 @@
     .animated-bg .mote {
         animation: none !important;
     }
-}
-
-/* CRT 扫描线：给整体加一点复古显示器质感（很低调） */
-.animated-bg::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: repeating-linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.16) 0px,
-        rgba(0, 0, 0, 0.16) 1px,
-        transparent 1px,
-        transparent 3px
-    );
-    opacity: 0.32;
-    mix-blend-mode: multiply;
 }

@@ -1,7 +1,9 @@
 <template>
-    <div class="player-manage">
+    <div class="player-manage app-page">
+        <AnimatedBackground variant="guild" />
+
         <!-- 顶部导航栏 -->
-        <el-header class="header">
+        <el-header class="header app-header">
             <div class="header-left">
                 <h2>👥 玩家管理</h2>
                 <span class="welcome">欢迎，{{ adminName }}</span>
@@ -65,6 +67,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowLeft, Refresh, Delete } from '@element-plus/icons-vue';
 import { getPlayerList, deletePlayer } from '../api/admin';
+import AnimatedBackground from '../components/AnimatedBackground.vue';
 
 const router = useRouter();
 const loading = ref(false);
@@ -161,18 +164,7 @@ onMounted(() => {
 
 <style scoped>
 .player-manage {
-    min-height: 100vh;
-    background: #f0f2f5;
-}
-
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 24px;
-    background: #fff;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    height: 64px;
+    background: transparent;
 }
 
 .header-left {
@@ -187,38 +179,23 @@ onMounted(() => {
 }
 
 .welcome {
-    color: #666;
-    font-size: 14px;
+    color: var(--text-dim);
+    font-size: 13px;
+    font-family: var(--font-pixel);
 }
 
 .header-right {
     display: flex;
+    align-items: center;
     gap: 12px;
 }
 
 .main-content {
-    padding: 20px 24px;
+    padding: 20px 24px 28px;
     max-width: 1400px;
+    width: 100%;
     margin: 0 auto;
-}
-
-:deep(.el-card) {
-    border-radius: 8px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-}
-
-:deep(.el-table) {
-    border-radius: 8px;
-    overflow: hidden;
-}
-
-.stats {
-    margin-top: 16px;
-    padding: 12px 16px;
-    background: #f5f7fa;
-    border-radius: 8px;
-    color: #666;
-    font-size: 14px;
-    text-align: right;
+    position: relative;
+    z-index: 2;
 }
 </style>

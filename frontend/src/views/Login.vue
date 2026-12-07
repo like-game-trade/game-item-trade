@@ -4,7 +4,7 @@
 
         <div class="login-card">
             <div class="login-header">
-                <h2>🎮 游戏道具交易系统</h2>
+                <h2>游戏道具交易系统</h2>
                 <p>请登录您的账号</p>
             </div>
 

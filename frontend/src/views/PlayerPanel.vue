@@ -1,7 +1,9 @@
 <template>
-    <div class="player-panel">
+    <div class="player-panel app-page">
+        <AnimatedBackground variant="market" />
+
         <!-- 顶部导航栏 -->
-        <el-header class="header">
+        <el-header class="header app-header">
             <div class="header-left">
                 <h2>🎮 玩家中心</h2>
                 <span class="welcome">欢迎，{{ playerName }}</span>
@@ -314,6 +316,7 @@ import {
 	unsellToBackpack       // ← 背包
 } from '../api/player';
 import { formatDate } from '../utils/format';
+import AnimatedBackground from '../components/AnimatedBackground.vue';
 import request from '../api';
 
 const router = useRouter();
@@ -765,18 +768,7 @@ const handleSellFromBackpack = async () => {
 
 <style scoped>
 .player-panel {
-    min-height: 100vh;
-    background: #f0f2f5;
-}
-
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 24px;
-    background: #fff;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-    height: 64px;
+    background: transparent;
 }
 
 .header-left {
@@ -790,52 +782,30 @@ const handleSellFromBackpack = async () => {
     margin: 0;
 }
 
+.welcome {
+    color: var(--text-dim);
+    font-size: 13px;
+    font-family: var(--font-pixel);
+}
+
 .header-right {
     display: flex;
+    align-items: center;
     gap: 12px;
 }
 
 .main-content {
-    padding: 20px 24px;
+    padding: 20px 24px 28px;
     max-width: 1400px;
+    width: 100%;
     margin: 0 auto;
+    position: relative;
+    z-index: 2;
 }
 
 .toolbar {
     display: flex;
     justify-content: flex-end;
     margin-bottom: 16px;
-}
-
-.stats {
-    margin-top: 16px;
-    padding: 12px 16px;
-    background: #fff;
-    border-radius: 8px;
-    color: #666;
-    font-size: 14px;
-    text-align: right;
-}
-
-:deep(.el-table) {
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-}
-
-:deep(.el-table th) {
-    background-color: #f5f7fa !important;
-}
-
-:deep(.el-tabs__header) {
-    background: #fff;
-    padding: 0 16px;
-    border-radius: 8px;
-    margin-bottom: 16px;
-}
-
-.welcome {
-    color: #666;
-    font-size: 14px;
 }
 </style>

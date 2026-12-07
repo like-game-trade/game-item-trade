@@ -1,5 +1,7 @@
 <template>
-    <div class="register-container">
+    <div class="register-page">
+        <AnimatedBackground variant="astral" />
+
         <div class="register-card">
             <div class="register-header">
                 <h2>📝 玩家注册</h2>
@@ -10,7 +12,7 @@
                 ref="registerFormRef"
                 :model="registerForm"
                 :rules="registerRules"
-                label-width="80px"
+                label-width="96px"
             >
                 <el-form-item label="账号" prop="account">
                     <el-input
@@ -76,6 +78,7 @@ import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { playerRegister } from '../api/player';
+import AnimatedBackground from '../components/AnimatedBackground.vue';
 
 const router = useRouter();
 const registerFormRef = ref(null);
@@ -138,52 +141,105 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.register-container {
+.register-page {
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 24px;
+    overflow: hidden;
 }
 
 .register-card {
+    position: relative;
+    z-index: var(--z-content, 2);
     width: 460px;
-    padding: 40px 35px;
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    max-width: 100%;
+    padding: 36px 34px 28px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-glass), inset 0 1px 0 var(--glass-highlight);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    animation: card-in 0.5s ease-out both;
+}
+
+.register-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent-cyan), var(--accent-violet), transparent);
+    opacity: 0.9;
+    box-shadow: 0 0 18px rgba(34, 211, 238, 0.7);
 }
 
 .register-header {
     text-align: center;
-    margin-bottom: 26px;
+    margin-bottom: 24px;
 }
 
 .register-header h2 {
+    font-family: var(--font-pixel);
     font-size: 24px;
-    color: #333;
+    line-height: 1.25;
+    letter-spacing: 1px;
+    color: var(--text-strong);
     margin-bottom: 8px;
+    text-shadow: 0 0 18px rgba(34, 211, 238, 0.55);
 }
 
 .register-header p {
-    color: #999;
-    font-size: 13px;
+    font-family: var(--font-pixel);
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
 }
 
 .login-link {
     text-align: center;
-    font-size: 14px;
-    color: #666;
-    margin-top: 10px;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-family: var(--font-pixel);
 }
 
 .login-link a {
-    color: #667eea;
+    color: var(--accent-cyan);
     text-decoration: none;
-    font-weight: bold;
+    margin-left: 4px;
+    text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
 }
 
 .login-link a:hover {
+    color: #fff;
     text-decoration: underline;
+}
+
+:deep(.el-form-item__error) {
+    color: #ff8b96;
+    font-family: var(--font-pixel);
+}
+
+@keyframes card-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .register-card {
+        animation: none;
+    }
 }
 </style>
