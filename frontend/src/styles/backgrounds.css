@@ -1,0 +1,161 @@
+/* ===================================================================
+ * backgrounds.css —— 每页独立的动画背景
+ * 思路：多层叠加（底色渐变 / 光晕 / 符文环 / 网格地面 / 浮尘 / 扫光 / 暗角）
+ * 全部只动 transform、opacity，GPU 友好；尊重"减少动态效果"设置
+ * =================================================================== */
+
+.animated-bg {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-bg, 0);
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--bg-deep, #070311);
+}
+
+.animated-bg .layer {
+    position: absolute;
+    inset: 0;
+}
+
+/* ---------- 通用：魔法传送门（登录页） ---------- */
+.variant-portal .bg-base {
+    background:
+        radial-gradient(circle at 50% 42%, rgba(76, 41, 138, 0.55), transparent 62%),
+        radial-gradient(circle at 18% 82%, rgba(34, 211, 238, 0.16), transparent 55%),
+        radial-gradient(circle at 82% 18%, rgba(244, 114, 182, 0.16), transparent 52%),
+        linear-gradient(180deg, #0a0420 0%, #120833 48%, #06020f 100%);
+}
+
+.variant-portal .bg-glow {
+    background: radial-gradient(circle at 50% 44%, rgba(139, 92, 246, 0.28), transparent 46%);
+    animation: bgk-breathe 9s ease-in-out infinite;
+}
+
+.variant-portal .ring {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 1px dashed rgba(167, 139, 250, 0.35);
+    box-shadow: 0 0 40px rgba(139, 92, 246, 0.22), inset 0 0 40px rgba(139, 92, 246, 0.12);
+}
+
+.variant-portal .ring-1 {
+    width: 460px;
+    height: 460px;
+    animation: bgk-spin 46s linear infinite;
+}
+
+.variant-portal .ring-2 {
+    width: 660px;
+    height: 660px;
+    border-style: solid;
+    border-color: rgba(34, 211, 238, 0.22);
+    animation: bgk-spin-reverse 68s linear infinite;
+}
+
+.variant-portal .ring-3 {
+    width: 900px;
+    height: 900px;
+    border-color: rgba(244, 114, 182, 0.16);
+    animation: bgk-spin 96s linear infinite;
+}
+
+/* 网格地面：透视 + 向前流动 */
+.variant-portal .bg-grid {
+    top: auto;
+    bottom: -6vh;
+    height: 74vh;
+    background-image:
+        linear-gradient(rgba(196, 174, 255, 0.75) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(196, 174, 255, 0.75) 1px, transparent 1px);
+    background-size: 64px 64px;
+    transform: perspective(420px) rotateX(48deg);
+    transform-origin: center bottom;
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.15) 82%, transparent 96%);
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1), rgba(0, 0, 0, 0.15) 82%, transparent 96%);
+    animation: bgk-grid-flow 5s linear infinite;
+}
+
+/* 浮尘光点 */
+.mote {
+    position: absolute;
+    border-radius: 50%;
+    background: #e9dcff;
+    box-shadow: 0 0 10px rgba(196, 168, 255, 0.9);
+    animation-name: bgk-mote;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+}
+
+/* 斜向扫光 */
+.variant-portal .bg-sweep {
+    background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.05) 50%, transparent 58%);
+    background-size: 220% 100%;
+    animation: bgk-sweep 11s ease-in-out infinite;
+}
+
+.variant-portal .bg-vignette {
+    background: radial-gradient(circle at 50% 48%, transparent 46%, rgba(2, 0, 8, 0.68) 100%);
+}
+
+/* ---------- 关键帧 ---------- */
+@keyframes bgk-spin {
+    from { transform: translate(-50%, -50%) rotate(0deg); }
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes bgk-spin-reverse {
+    from { transform: translate(-50%, -50%) rotate(360deg); }
+    to { transform: translate(-50%, -50%) rotate(0deg); }
+}
+
+@keyframes bgk-breathe {
+    0%, 100% { opacity: 0.55; transform: scale(1); }
+    50% { opacity: 0.9; transform: scale(1.06); }
+}
+
+@keyframes bgk-grid-flow {
+    from { background-position: 0 0; }
+    to { background-position: 0 64px; }
+}
+
+@keyframes bgk-mote {
+    0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { transform: translate3d(14px, -120px, 0) scale(0.6); opacity: 0; }
+}
+
+@keyframes bgk-sweep {
+    0%, 100% { background-position: 120% 0; }
+    50% { background-position: -20% 0; }
+}
+
+/* 尊重系统的"减少动态效果" */
+@media (prefers-reduced-motion: reduce) {
+    .animated-bg .layer,
+    .animated-bg .ring,
+    .animated-bg .mote {
+        animation: none !important;
+    }
+}
+
+/* CRT 扫描线：给整体加一点复古显示器质感（很低调） */
+.animated-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.16) 0px,
+        rgba(0, 0, 0, 0.16) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    opacity: 0.32;
+    mix-blend-mode: multiply;
+}

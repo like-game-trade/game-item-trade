@@ -1,0 +1,65 @@
+/* ===================================================================
+ * tokens.css —— 全局设计变量（暗色 + 霓虹主题）
+ * 只放变量与最基础的基线样式，具体组件样式在 buttons.css / backgrounds.css
+ * =================================================================== */
+
+@font-face {
+    font-family: 'Ark Pixel';
+    src: url('../assets/fonts/ark-pixel-12px-proportional-zh_hans.woff2') format('woff2');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* ---- 字体 ---- */
+    --font-pixel: 'Ark Pixel', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-ui: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+
+    /* ---- 底色 ---- */
+    --bg-deep: #070311;
+    --bg-mid: #140a2e;
+    --bg-glow: #2b1560;
+
+    /* ---- 强调色 ---- */
+    --accent-violet: #8b5cf6;
+    --accent-cyan: #22d3ee;
+    --accent-pink: #f472b6;
+    --accent-gold: #fbbf24;
+    --accent-green: #34d399;
+    --accent-red: #fb5656;
+
+    /* ---- 文字 ---- */
+    --text-strong: #f5f0ff;
+    --text-body: rgba(245, 240, 255, 0.78);
+    --text-dim: rgba(245, 240, 255, 0.48);
+
+    /* ---- 玻璃卡片 ---- */
+    --glass-bg: rgba(20, 12, 44, 0.55);
+    --glass-bg-strong: rgba(13, 8, 30, 0.74);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-highlight: rgba(255, 255, 255, 0.26);
+    --shadow-glass: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --shadow-glow-violet: 0 0 28px rgba(139, 92, 246, 0.45);
+
+    /* ---- 圆角 ---- */
+    --radius-lg: 20px;
+    --radius-md: 12px;
+    --radius-sm: 8px;
+
+    /* ---- 层级 ---- */
+    --z-bg: 0;
+    --z-content: 2;
+    --z-overlay: 3000;
+}
+
+body {
+    background: var(--bg-deep);
+    color: var(--text-body);
+}
+
+/* 文字选中色，配合暗色主题 */
+::selection {
+    background: rgba(139, 92, 246, 0.45);
+    color: #fff;
+}

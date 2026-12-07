@@ -1,0 +1,174 @@
+/* ===================================================================
+ * buttons.css —— 街机按键风按钮（覆盖 Element Plus 默认按钮）
+ * 结构：面（渐变）+ 底座（box-shadow 厚边）+ 按下位移
+ * 仅动画 transform / filter，不触发重排
+ * =================================================================== */
+
+.el-button {
+    --btn-depth: 5px;
+    --btn-face-top: #8b5cf6;
+    --btn-face-bottom: #5b33c4;
+    --btn-edge: #3a1c8f;
+    --btn-ink: #ffffff;
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: auto;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: 10px;
+    font-family: var(--font-pixel, sans-serif);
+    font-size: 14px;
+    font-weight: normal;
+    letter-spacing: 1px;
+    line-height: 1.1;
+    color: var(--btn-ink);
+    background-image: linear-gradient(180deg, var(--btn-face-top), var(--btn-face-bottom));
+    box-shadow:
+        0 var(--btn-depth) 0 var(--btn-edge),
+        0 0 0 1px rgba(255, 255, 255, 0.07),
+        0 10px 22px rgba(0, 0, 0, 0.5),
+        0 0 18px rgba(139, 92, 246, 0.3),
+        inset 0 2px 0 rgba(255, 255, 255, 0.5);
+    transform: translateY(0);
+    transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease,
+        filter 0.15s ease;
+    user-select: none;
+    cursor: pointer;
+}
+
+/* 悬停：轻微浮起 + 提亮（给"可点击"的正反馈） */
+@media (hover: hover) {
+    .el-button:not(.is-disabled):not(.is-text):not(.is-link):hover {
+        filter: brightness(1.1) saturate(1.05);
+        transform: translateY(-2px);
+        box-shadow:
+            0 calc(var(--btn-depth) + 2px) 0 var(--btn-edge),
+            0 0 0 1px rgba(255, 255, 255, 0.12),
+            0 14px 26px rgba(0, 0, 0, 0.5),
+            0 0 26px rgba(139, 92, 246, 0.45),
+            inset 0 2px 0 rgba(255, 255, 255, 0.6);
+    }
+}
+
+/* 按下：整体下沉到底座，阴影收窄，内阴影加深 —— 真正的"按到底" */
+.el-button:not(.is-disabled):not(.is-text):not(.is-link):active {
+    transform: translateY(var(--btn-depth));
+    filter: brightness(0.95);
+    box-shadow:
+        0 0 0 var(--btn-edge),
+        0 2px 6px rgba(0, 0, 0, 0.55),
+        inset 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* 键盘焦点 */
+.el-button:focus-visible {
+    outline: 2px solid var(--accent-cyan, #22d3ee);
+    outline-offset: 3px;
+}
+
+/* ---- 语义配色 ---- */
+.el-button--primary {
+    --btn-face-top: #8b5cf6;
+    --btn-face-bottom: #5b33c4;
+    --btn-edge: #3a1c8f;
+}
+
+.el-button--success {
+    --btn-face-top: #43e08b;
+    --btn-face-bottom: #1e9e5b;
+    --btn-edge: #0b5530;
+    --btn-ink: #04220f;
+}
+
+.el-button--danger {
+    --btn-face-top: #ff6b7a;
+    --btn-face-bottom: #cf2a3c;
+    --btn-edge: #6d0f1b;
+}
+
+.el-button--warning {
+    --btn-face-top: #ffc857;
+    --btn-face-bottom: #e0951b;
+    --btn-edge: #7d4a04;
+    --btn-ink: #241500;
+}
+
+.el-button--info {
+    --btn-face-top: #5b6b8c;
+    --btn-face-bottom: #38445c;
+    --btn-edge: #1a2333;
+}
+
+/* 朴素按钮（is-plain）：玻璃面 + 同色底座 */
+.el-button.is-plain {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04));
+    background-color: transparent;
+    color: var(--text-strong, #f5f0ff);
+    box-shadow:
+        0 var(--btn-depth) 0 rgba(0, 0, 0, 0.55),
+        0 8px 18px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.el-button.is-plain.el-button--danger {
+    color: #ffb3bb;
+    --btn-edge: #5a0c16;
+}
+
+/* ---- 尺寸 ---- */
+.el-button--small {
+    --btn-depth: 2px;
+    padding: 7px 12px;
+    font-size: 12px;
+    border-radius: 8px;
+}
+
+.el-button--large {
+    --btn-depth: 7px;
+    padding: 14px 28px;
+    font-size: 16px;
+}
+
+/* ---- 禁用 ---- */
+.el-button.is-disabled,
+.el-button.is-disabled:hover,
+.el-button.is-disabled:active {
+    filter: grayscale(0.65) brightness(0.75);
+    transform: none;
+    cursor: not-allowed;
+    box-shadow:
+        0 var(--btn-depth) 0 var(--btn-edge),
+        0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* 文字按钮 / 链接按钮不参与立体效果 */
+.el-button.is-text,
+.el-button.is-link {
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+    color: var(--accent-violet, #8b5cf6);
+    letter-spacing: 0.5px;
+}
+
+.el-button.is-text:hover,
+.el-button.is-link:hover {
+    color: var(--accent-cyan, #22d3ee);
+    transform: none;
+    box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .el-button,
+    .el-button:not(.is-disabled):hover,
+    .el-button:not(.is-disabled):active {
+        transition: none;
+        transform: none;
+    }
+}

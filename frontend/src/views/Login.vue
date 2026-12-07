@@ -1,5 +1,7 @@
 <template>
-    <div class="login-container">
+    <div class="login-page">
+        <AnimatedBackground variant="portal" />
+
         <div class="login-card">
             <div class="login-header">
                 <h2>🎮 游戏道具交易系统</h2>
@@ -44,8 +46,8 @@
                         type="primary"
                         size="large"
                         :loading="loading"
+                        class="login-submit"
                         @click="handleLogin"
-                        style="width: 100%"
                     >
                         登 录
                     </el-button>
@@ -67,6 +69,7 @@ import { ElMessage } from 'element-plus';
 import { adminLogin } from '../api/admin';
 import { playerLogin } from '../api/player';
 import { setAuth } from '../utils/auth';
+import AnimatedBackground from '../components/AnimatedBackground.vue';
 
 const router = useRouter();
 const loginFormRef = ref(null);
@@ -123,56 +126,179 @@ const handleLogin = async () => {
 </script>
 
 <style scoped>
-.login-container {
+.login-page {
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 24px;
+    overflow: hidden;
 }
 
+/* 玻璃卡片 */
 .login-card {
-    width: 420px;
-    padding: 40px 35px;
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    position: relative;
+    z-index: var(--z-content, 2);
+    width: 440px;
+    max-width: 100%;
+    padding: 38px 34px 30px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-glass), inset 0 1px 0 var(--glass-highlight);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    animation: card-in 0.5s ease-out both;
+}
+
+/* 卡片顶部的一道霓虹光带 */
+.login-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 12%;
+    right: 12%;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent-violet), var(--accent-cyan), transparent);
+    opacity: 0.9;
+    box-shadow: 0 0 18px rgba(139, 92, 246, 0.75);
 }
 
 .login-header {
     text-align: center;
-    margin-bottom: 30px;
+    margin-bottom: 26px;
 }
 
 .login-header h2 {
+    font-family: var(--font-pixel);
     font-size: 24px;
-    color: #333;
-    margin-bottom: 6px;
+    line-height: 1.25;
+    letter-spacing: 1px;
+    color: var(--text-strong);
+    margin-bottom: 8px;
+    text-shadow: 0 0 18px rgba(139, 92, 246, 0.65);
 }
 
 .login-header p {
-    color: #999;
-    font-size: 14px;
+    font-family: var(--font-pixel);
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
 }
 
 .register-link {
     text-align: center;
-    font-size: 14px;
-    color: #666;
-    margin-top: 10px;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 6px;
+    font-family: var(--font-pixel);
 }
 
 .register-link a {
-    color: #667eea;
+    color: var(--accent-cyan);
     text-decoration: none;
-    font-weight: bold;
+    margin-left: 4px;
+    text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
 }
 
 .register-link a:hover {
+    color: #fff;
     text-decoration: underline;
+}
+
+/* 登录按钮铺满一行 */
+.login-submit {
+    width: 100%;
+    margin-top: 4px;
+}
+
+/* ---- Element Plus 内部元素的暗色改造 ---- */
+:deep(.el-form-item__label) {
+    color: var(--text-body);
+    font-family: var(--font-pixel);
+    letter-spacing: 1px;
+}
+
+:deep(.el-input__wrapper) {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    box-shadow: none;
+    padding: 4px 12px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+:deep(.el-input__wrapper:hover) {
+    border-color: rgba(139, 92, 246, 0.55);
+}
+
+:deep(.el-input__wrapper.is-focus) {
+    border-color: var(--accent-violet);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+:deep(.el-input__inner) {
+    color: var(--text-strong);
+    font-family: var(--font-pixel);
+    letter-spacing: 0.5px;
+}
+
+:deep(.el-input__inner::placeholder) {
+    color: rgba(245, 240, 255, 0.32);
+}
+
+:deep(.el-input__prefix-inner),
+:deep(.el-input__suffix-inner) {
+    color: var(--text-dim);
 }
 
 :deep(.el-radio) {
     margin-right: 20px;
+}
+
+:deep(.el-radio__label) {
+    color: var(--text-body);
+    font-family: var(--font-pixel);
+    letter-spacing: 1px;
+}
+
+:deep(.el-radio__inner) {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+:deep(.el-radio.is-checked .el-radio__inner) {
+    background: var(--accent-violet);
+    border-color: var(--accent-violet);
+    box-shadow: 0 0 12px rgba(139, 92, 246, 0.7);
+}
+
+:deep(.el-radio.is-checked .el-radio__label) {
+    color: var(--text-strong);
+}
+
+/* 表单校验错误提示也跟随暗色 */
+:deep(.el-form-item__error) {
+    color: #ff8b96;
+    font-family: var(--font-pixel);
+}
+
+@keyframes card-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-card {
+        animation: none;
+    }
 }
 </style>

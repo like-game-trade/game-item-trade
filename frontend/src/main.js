@@ -4,6 +4,11 @@ import router from './router';
 
 import ElementPlus from 'element-plus';
 import 'element-plus/dist/index.css';
+
+// 全局设计变量、街机按钮、动画背景（放在 Element Plus 之后才能覆盖其默认样式）
+import './styles/tokens.css';
+import './styles/buttons.css';
+import './styles/backgrounds.css';
 import * as ElementPlusIconsVue from '@element-plus/icons-vue';
 
 import { syncSession } from './utils/auth';
