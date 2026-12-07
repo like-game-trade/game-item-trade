@@ -169,8 +169,8 @@
                                 <span :class="{ 'mail-unread-title': !row.is_read }">{{ row.mail_title }}</span>
                             </template>
                         </el-table-column>
-                        <el-table-column prop="mail_content" label="内容" min-width="260" show-overflow-tooltip />
-                        <el-table-column label="附件" width="200">
+                        <el-table-column prop="sender_name" label="发件人" width="120" align="center" />
+                        <el-table-column prop="mail_content" label="内容" min-width="260" show-overflow-tooltip />                        <el-table-column label="附件" width="200">
                             <template #default="{ row }">
                                 <span v-if="row.attachments && row.attachments.length">
                                     {{ row.attachments.map(a => a.item_name + '×' + a.quantity).join('、') }}
@@ -208,6 +208,7 @@
                     <!-- 邮件详情 -->
                     <el-dialog v-model="mailDialogVisible" :title="currentMail ? currentMail.mail_title : '邮件'" width="520px">
                         <template v-if="currentMail">
+                            <p class="mail-sender">发件人：{{ currentMail.sender_name || '系统管理员' }}</p>
                             <p class="mail-content-text">{{ currentMail.mail_content }}</p>
                             <div class="mail-attach-title">附件：</div>
                             <ul class="mail-attach-list">
@@ -1003,6 +1004,14 @@ const handleSellFromBackpack = async () => {
     line-height: 1.9;
     font-size: 14px;
     margin-bottom: 16px;
+}
+
+.mail-sender {
+    color: var(--text-dim);
+    font-size: 13px;
+    font-family: var(--font-pixel);
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
 }
 
 .mail-attach-title {

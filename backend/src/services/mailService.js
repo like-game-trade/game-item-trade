@@ -4,8 +4,10 @@
 
 const { withTransaction, executeQuery, sql } = require('../config/db');
 const { HttpError } = require('../utils/respond');
+const { toInt, toText } = require('../utils/validate');
 const tradeService = require('./tradeService');
 
+const SYSTEM_SENDER = '系统管理员';
 const STARTER_MAIL_TITLE = '新手大礼包';
 const STARTER_MAIL_CONTENT = '欢迎玩家来到该系统，特此为您奉上新手大礼包一份';
 
@@ -27,10 +29,11 @@ async function createStarterMail(transaction, bindEngine, playerId) {
     const mailRes = await bindEngine(transaction.request(), {
         pid: { value: playerId, type: sql.Int },
         title: { value: STARTER_MAIL_TITLE, type: sql.NVarChar(100) },
-        content: { value: STARTER_MAIL_CONTENT, type: sql.NVarChar(500) }
-    }).query(`INSERT INTO player_mail (player_id, mail_title, mail_content, is_read, is_claimed)
+        content: { value: STARTER_MAIL_CONTENT, type: sql.NVarChar(500) },
+        sender: { value: SYSTEM_SENDER, type: sql.NVarChar(50) }
+    }).query(`INSERT INTO player_mail (player_id, mail_title, mail_content, sender_name, is_read, is_claimed)
               OUTPUT INSERTED.mail_id
-              VALUES (@pid, @title, @content, 0, 0)`);
+              VALUES (@pid, @title, @content, @sender, 0, 0)`);
 
     const mailId = mailRes.recordset[0].mail_id;
 
@@ -55,7 +58,7 @@ async function sendStarterMail(playerId) {
 /** 某个玩家的全部邮件（含附件），新的在前 */
 async function listMails(playerId) {
     const mails = await executeQuery(
-        `SELECT mail_id, player_id, mail_title, mail_content, is_read, is_claimed, claimed_at, created_at
+        `SELECT mail_id, player_id, mail_title, mail_content, sender_name, is_read, is_claimed, claimed_at, created_at
          FROM player_mail
          WHERE player_id = @pid
          ORDER BY created_at DESC, mail_id DESC`,
@@ -168,6 +171,86 @@ async function remove(playerId, mailId) {
     }
 }
 
+/**
+ * 管理员发信：可同时发给多位玩家，标题/备注/物品自由填写（分类必须是已有分类）
+ * 玩家侧发件人统一显示为「系统管理员」，不暴露具体是哪位管理员
+ */
+async function sendAdminMail(payload) {
+    const body = payload || {};
+
+    const rawIds = Array.isArray(body.player_ids) ? body.player_ids : [];
+    if (rawIds.length === 0) throw new HttpError(400, '请至少选择一位玩家');
+    if (rawIds.length > 200) throw new HttpError(400, '单次最多发送给 200 位玩家');
+    const playerIds = [...new Set(rawIds.map((id) => toInt(id, '玩家ID', { min: 1 })))];
+
+    const title = toText(body.mail_title, '邮件标题', { min: 1, max: 100 });
+    const content = body.mail_content === undefined || body.mail_content === null || body.mail_content === ''
+        ? ''
+        : toText(body.mail_content, '邮件备注', { min: 0, max: 500 });
+
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) throw new HttpError(400, '请至少添加一件物品');
+    if (rawItems.length > 20) throw new HttpError(400, '单封邮件最多添加 20 种物品');
+
+    const items = rawItems.map((item, index) => {
+        const label = `第 ${index + 1} 件物品`;
+        return {
+            item_name: toText(item && item.item_name, `${label}名称`, { min: 1, max: 100 }),
+            category_name: toText(item && item.category_name, `${label}分类`, { min: 1, max: 50 }),
+            quantity: toInt(item && item.quantity, `${label}数量`, { min: 1, max: 999 })
+        };
+    });
+
+    // 物品分类只能选系统里已有的分类
+    const categories = await executeQuery('SELECT cate_name FROM game_categories');
+    const allowed = new Set(categories.map((row) => row.cate_name));
+    const badCategory = items.find((item) => !allowed.has(item.category_name));
+    if (badCategory) {
+        throw new HttpError(400, `分类「${badCategory.category_name}」不存在，请从已有分类中选择`);
+    }
+
+    // 收件人必须真实存在
+    const idParams = {};
+    const placeholders = playerIds.map((id, index) => {
+        idParams[`p${index}`] = id;
+        return `@p${index}`;
+    });
+    const existRows = await executeQuery(
+        `SELECT player_id FROM players WHERE player_id IN (${placeholders.join(', ')})`,
+        idParams
+    );
+    const existIds = new Set(existRows.map((row) => row.player_id));
+    const missing = playerIds.filter((id) => !existIds.has(id));
+    if (missing.length > 0) throw new HttpError(400, `玩家不存在：${missing.join(', ')}`);
+
+    await withTransaction(async (transaction, bind) => {
+        for (const playerId of playerIds) {
+            const mailRes = await bind(transaction.request(), {
+                pid: { value: playerId, type: sql.Int },
+                title: { value: title, type: sql.NVarChar(100) },
+                content: { value: content, type: sql.NVarChar(500) },
+                sender: { value: SYSTEM_SENDER, type: sql.NVarChar(50) }
+            }).query(`INSERT INTO player_mail (player_id, mail_title, mail_content, sender_name, is_read, is_claimed)
+                      OUTPUT INSERTED.mail_id
+                      VALUES (@pid, @title, @content, @sender, 0, 0)`);
+
+            const mailId = mailRes.recordset[0].mail_id;
+
+            for (const item of items) {
+                await bind(transaction.request(), {
+                    mid: { value: mailId, type: sql.Int },
+                    name: { value: item.item_name, type: sql.NVarChar(100) },
+                    category: { value: item.category_name, type: sql.NVarChar(50) },
+                    qty: { value: item.quantity, type: sql.Int }
+                }).query(`INSERT INTO mail_attachments (mail_id, item_name, category_name, quantity)
+                          VALUES (@mid, @name, @category, @qty)`);
+            }
+        }
+    });
+
+    return { sent: playerIds.length, items: items.length };
+}
+
 /** 未读数量（前端角标可用） */
 async function unreadCount(playerId) {
     const rows = await executeQuery(
@@ -178,11 +261,13 @@ async function unreadCount(playerId) {
 }
 
 module.exports = {
+    SYSTEM_SENDER,
     STARTER_MAIL_TITLE,
     STARTER_MAIL_CONTENT,
     STARTER_ITEMS,
     createStarterMail,
     sendStarterMail,
+    sendAdminMail,
     listMails,
     markRead,
     claim,

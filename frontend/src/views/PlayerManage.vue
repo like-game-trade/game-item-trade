@@ -9,6 +9,7 @@
                 <span class="welcome">欢迎，{{ adminName }}</span>
             </div>
             <div class="header-right">
+                <el-button type="primary" plain @click="mailDialogVisible = true">✉ 发送邮件</el-button>
                 <el-button type="primary" plain @click="goBack">
                     <el-icon><ArrowLeft /></el-icon> 返回道具管理
                 </el-button>
@@ -58,6 +59,7 @@
                 </div>
             </el-card>
         </div>
+        <MailSendDialog v-model="mailDialogVisible" />
     </div>
 </template>
 
@@ -68,8 +70,12 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowLeft, Refresh, Delete } from '@element-plus/icons-vue';
 import { getPlayerList, deletePlayer } from '../api/admin';
 import AnimatedBackground from '../components/AnimatedBackground.vue';
+import MailSendDialog from '../components/MailSendDialog.vue';
 
 const router = useRouter();
+
+// 发送邮件弹窗
+const mailDialogVisible = ref(false);
 const loading = ref(false);
 const playerList = ref([]);
 

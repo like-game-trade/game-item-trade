@@ -33,3 +33,12 @@ export const deletePlayer = (playerId) => {
         method: 'DELETE'
     });
 };
+
+// ========== 管理员发信（可多选玩家） ==========
+export const sendAdminMail = (data) => {
+    return request({
+        url: '/admin/mail/send',
+        method: 'POST',
+        data
+    });
+};

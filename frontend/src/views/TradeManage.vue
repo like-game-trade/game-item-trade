@@ -9,6 +9,7 @@
                 <span class="welcome">欢迎，{{ adminName }}</span>
             </div>
             <div class="header-right">
+                <el-button type="primary" plain @click="mailDialogVisible = true">✉ 发送邮件</el-button>
                 <el-button type="primary" plain @click="goToItems">
                     <el-icon><Reading /></el-icon> 道具管理
                 </el-button>
@@ -124,6 +125,7 @@
                 </el-button>
             </template>
         </el-dialog>
+        <MailSendDialog v-model="mailDialogVisible" />
     </div>
 </template>
 
@@ -136,8 +138,12 @@ import { formatDate } from '../utils/format';
 import { getTradeList, sellItem, getRestockList, restockItem } from '../api/trade';
 import { getItemList } from '../api/item';
 import AnimatedBackground from '../components/AnimatedBackground.vue';
+import MailSendDialog from '../components/MailSendDialog.vue';
 
 const router = useRouter();
+
+// 发送邮件弹窗
+const mailDialogVisible = ref(false);
 const loading = ref(false);
 const restockLoading = ref(false);
 const sellLoading = ref(false);

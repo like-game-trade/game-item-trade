@@ -203,6 +203,12 @@ html.dark .el-pagination.is-background .el-pager li.is-active {
 }
 
 /* ---------- 弹窗 ---------- */
+html.dark .el-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(4, 2, 10, 0.74);
+}
+
 html.dark .el-dialog {
     background: var(--glass-bg-strong);
     border: 1px solid var(--glass-border);

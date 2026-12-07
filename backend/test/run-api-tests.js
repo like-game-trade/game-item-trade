@@ -232,7 +232,47 @@ async function main() {
     const afterDel = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenA });
     check('删除后邮箱为空', (afterDel.json?.data || []).length === 0, (afterDel.json?.data || []).length);
 
-    console.log('===== 15. 清理测试数据 =====');
+    console.log('===== 15. 管理员发信 =====');
+    const adminSend = await request('POST', '/api/admin/mail/send', {
+        token: adminToken,
+        body: {
+            player_ids: [playerA.player_id, playerB.player_id],
+            mail_title: '测试群发补给',
+            mail_content: '来自管理员的测试邮件',
+            items: [
+                { item_name: '群发测试长剑', category_name: '装备', quantity: 2 },
+                { item_name: '群发测试药水', category_name: '消耗品', quantity: 5 }
+            ]
+        }
+    });
+    check('管理员群发 -> 200', adminSend.status === 200, adminSend.json?.message);
+    check('群发统计 sent=2', adminSend.json?.data?.sent === 2, adminSend.json?.data);
+
+    const mailForA = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenA });
+    const adminMail = (mailForA.json?.data || []).find((m) => m.mail_title === '测试群发补给');
+    check('玩家收到管理员邮件', Boolean(adminMail), (mailForA.json?.data || []).map((m) => m.mail_title));
+    check('发件人显示为系统管理员', adminMail?.sender_name === '系统管理员', adminMail?.sender_name);
+    check('管理员邮件含 2 种附件', (adminMail?.attachments || []).length === 2, (adminMail?.attachments || []).length);
+
+    const badCategory = await request('POST', '/api/admin/mail/send', {
+        token: adminToken,
+        body: { player_ids: [playerA.player_id], mail_title: 'x', items: [{ item_name: 'y', category_name: '不存在的分类', quantity: 1 }] }
+    });
+    check('物品分类不存在 -> 400', badCategory.status === 400, badCategory.status);
+
+    const noRecipient = await request('POST', '/api/admin/mail/send', {
+        token: adminToken,
+        body: { player_ids: [], mail_title: 'x', items: [{ item_name: 'y', category_name: '装备', quantity: 1 }] }
+    });
+    check('未选收件人 -> 400', noRecipient.status === 400, noRecipient.status);
+
+    const playerSend = await request('POST', '/api/admin/mail/send', {
+        token: tokenA,
+        body: { player_ids: [playerB.player_id], mail_title: 'x', items: [{ item_name: 'y', category_name: '装备', quantity: 1 }] }
+    });
+    check('玩家调管理员发信 -> 403', playerSend.status === 403, playerSend.status);
+
+    console.log('===== 16. 清理测试数据 =====');
     for (const itemId of createdItems) {
         await request('DELETE', `/api/item/${itemId}`, { token: adminToken });
     }

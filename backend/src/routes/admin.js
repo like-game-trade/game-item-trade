@@ -8,6 +8,7 @@ const { signToken, authRequired, requireRole } = require('../middleware/auth');
 const { ok, HttpError } = require('../utils/respond');
 const { requireFields, toText } = require('../utils/validate');
 const { deletePlayer } = require('../services/tradeService');
+const mailService = require('../services/mailService');
 
 const adminOnly = [authRequired, requireRole('admin')];
 
@@ -51,6 +52,12 @@ router.post('/login', async (req, res) => {
         admin_name: admin.admin_name,
         role: 'admin'
     }, '登录成功');
+});
+
+// ========== 管理员发信（可多选玩家，玩家侧发件人显示「系统管理员」） ==========
+router.post('/mail/send', adminOnly, async (req, res) => {
+    const result = await mailService.sendAdminMail(req.body);
+    ok(res, result, `邮件已发送给 ${result.sent} 位玩家`);
 });
 
 // ========== 玩家列表 ==========

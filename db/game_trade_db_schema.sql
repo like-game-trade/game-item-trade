@@ -189,6 +189,7 @@ BEGIN
         player_id    INT NOT NULL,
         mail_title   NVARCHAR(100) NOT NULL,
         mail_content NVARCHAR(500) NULL,
+        sender_name  NVARCHAR(50) NOT NULL CONSTRAINT DF_player_mail_sender DEFAULT (N'系统管理员'),
         is_read      BIT NOT NULL CONSTRAINT DF_player_mail_is_read DEFAULT ((0)),
         is_claimed   BIT NOT NULL CONSTRAINT DF_player_mail_is_claimed DEFAULT ((0)),
         claimed_at   DATETIME NULL,

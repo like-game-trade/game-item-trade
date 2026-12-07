@@ -9,6 +9,7 @@
                 <span class="welcome">欢迎，{{ adminName }}</span>
             </div>
             <div class="header-right">
+                <el-button type="primary" plain @click="mailDialogVisible = true">✉ 发送邮件</el-button>
 				<el-button type="primary" plain @click="goToPlayers">
 				    <el-icon><User /></el-icon> 玩家管理
 				</el-button>
@@ -171,6 +172,7 @@
                 </el-button>
             </template>
         </el-dialog>
+        <MailSendDialog v-model="mailDialogVisible" />
     </div>
 </template>
 
@@ -184,10 +186,14 @@ import request from '../api/index';
 import { Search, Plus, Edit, Delete, Menu, Reading, User } from '@element-plus/icons-vue';
 import { formatPrice } from '../utils/format';
 import AnimatedBackground from '../components/AnimatedBackground.vue';
+import MailSendDialog from '../components/MailSendDialog.vue';
 
 
 
 const router = useRouter();
+
+// 发送邮件弹窗
+const mailDialogVisible = ref(false);
 const loading = ref(false);
 const submitLoading = ref(false);
 
