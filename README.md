@@ -6,17 +6,19 @@
 
 ## 界面预览
 
+> 暗色游戏化主题：每个页面都有独立的动效背景（魔法传送门 / 赛博市集 / 铁匠熔炉 / 水晶阁 / 卷轴账房 / 公会大厅），按钮为街机按键风格，标题使用开源像素字体（Ark Pixel，SIL OFL 1.1）。
+
 | 登录（玩家 / 管理员双角色） | 玩家商城（分类筛选 + 分页 + 优先排序） |
 |---|---|
-| ![登录页](docs/screenshots/01-login.png) | ![玩家商城](docs/screenshots/02-player-shop.png) |
+| ![登录页](docs/screenshots/01-login.jpg) | ![玩家商城](docs/screenshots/02-player-shop.jpg) |
 
 | 管理员 · 道具管理（27 条 / 3 页） | 管理员 · 交易记录 |
 |---|---|
-| ![道具管理](docs/screenshots/03-admin-items.png) | ![交易记录](docs/screenshots/05-admin-trade.png) |
+| ![道具管理](docs/screenshots/03-admin-items.jpg) | ![交易记录](docs/screenshots/05-admin-trade.jpg) |
 
 | 管理员 · 玩家管理 | 管理员 · 分类管理 |
 |---|---|
-| ![玩家管理](docs/screenshots/04-admin-players.png) | ![分类管理](docs/screenshots/06-admin-category.png) |
+| ![玩家管理](docs/screenshots/04-admin-players.jpg) | ![分类管理](docs/screenshots/06-admin-category.jpg) |
 
 ## 技术栈
 
