@@ -11,6 +11,7 @@ const itemRoutes = require('./routes/item');
 const categoryRoutes = require('./routes/category');
 const tradeRoutes = require('./routes/trade');
 const playerRoutes = require('./routes/player');
+const mailRoutes = require('./routes/mail');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -52,6 +53,7 @@ app.use('/api/item/category', categoryRoutes);
 app.use('/api/item', itemRoutes);
 app.use('/api/trade', tradeRoutes);
 app.use('/api/player', playerRoutes);
+app.use('/api/mail', mailRoutes);
 
 // 健康检查
 app.get('/api/health', (req, res) => {

@@ -152,6 +152,91 @@
                     </el-table>
                     <div class="stats">📜 共 {{ tradeRecords.length }} 条交易记录</div>
                 </el-tab-pane>
+
+                <!-- 邮箱 -->
+                <el-tab-pane name="mail">
+                    <template #label>
+                        <span class="mail-tab-label">
+                            📧 邮箱
+                            <el-badge v-if="unreadCount > 0" :value="unreadCount" class="mail-badge" />
+                        </span>
+                    </template>
+
+                    <el-table :data="mails" stripe border v-loading="mailLoading" empty-text="暂无邮件">
+                        <el-table-column type="index" label="序号" width="60" align="center" />
+                        <el-table-column prop="mail_title" label="邮件标题" min-width="150">
+                            <template #default="{ row }">
+                                <span :class="{ 'mail-unread-title': !row.is_read }">{{ row.mail_title }}</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="mail_content" label="内容" min-width="260" show-overflow-tooltip />
+                        <el-table-column label="附件" width="200">
+                            <template #default="{ row }">
+                                <span v-if="row.attachments && row.attachments.length">
+                                    {{ row.attachments.map(a => a.item_name + '×' + a.quantity).join('、') }}
+                                </span>
+                                <span v-else>无</span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column label="状态" width="110" align="center">
+                            <template #default="{ row }">
+                                <el-tag v-if="row.is_claimed" type="success" size="small">已领取</el-tag>
+                                <el-tag v-else-if="!row.is_read" type="danger" size="small">未读</el-tag>
+                                <el-tag v-else type="info" size="small">已读</el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="created_at" label="收到时间" width="170" align="center">
+                            <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+                        </el-table-column>
+                        <el-table-column label="操作" width="250" align="center" fixed="right">
+                            <template #default="{ row }">
+                                <el-button type="primary" size="small" @click="openMail(row)">查看</el-button>
+                                <el-button
+                                    type="success"
+                                    size="small"
+                                    :disabled="row.is_claimed"
+                                    @click="handleClaimMail(row)"
+                                >
+                                    {{ row.is_claimed ? '已领取' : '领取' }}
+                                </el-button>
+                                <el-button type="danger" size="small" @click="handleDeleteMail(row)">删除</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                    <div class="stats">📧 共 {{ mails.length }} 封邮件，未读 {{ unreadCount }} 封</div>
+
+                    <!-- 邮件详情 -->
+                    <el-dialog v-model="mailDialogVisible" :title="currentMail ? currentMail.mail_title : '邮件'" width="520px">
+                        <template v-if="currentMail">
+                            <p class="mail-content-text">{{ currentMail.mail_content }}</p>
+                            <div class="mail-attach-title">附件：</div>
+                            <ul class="mail-attach-list">
+                                <li v-for="(a, i) in currentMail.attachments" :key="i">
+                                    {{ a.item_name }} × {{ a.quantity }}
+                                    <span class="mail-attach-cat">（{{ a.category_name }}）</span>
+                                </li>
+                            </ul>
+                        </template>
+                        <template #footer>
+                            <el-button @click="mailDialogVisible = false">关闭</el-button>
+                            <el-button
+                                v-if="currentMail && !currentMail.is_claimed"
+                                type="success"
+                                @click="handleClaimMail(currentMail)"
+                            >
+                                领取奖励
+                            </el-button>
+                            <el-button
+                                v-if="currentMail"
+                                type="danger"
+                                plain
+                                @click="handleDeleteMail(currentMail)"
+                            >
+                                删除邮件
+                            </el-button>
+                        </template>
+                    </el-dialog>
+                </el-tab-pane>
             </el-tabs>
         </div>
 
@@ -298,7 +383,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
@@ -316,6 +401,7 @@ import {
 	unsellToBackpack       // ← 背包
 } from '../api/player';
 import { formatDate } from '../utils/format';
+import { getMails, readMail, claimMail, deleteMail } from '../api/mail';
 import AnimatedBackground from '../components/AnimatedBackground.vue';
 import request from '../api';
 
@@ -348,6 +434,85 @@ const tradeRecords = ref([]);
 const categoryList = ref([]);
 const backpackItems = ref([]);		//背包
 const backpackLoading = ref(false);	//背包
+
+// ========== 邮箱 ==========
+const mails = ref([]);
+const mailLoading = ref(false);
+const mailDialogVisible = ref(false);
+const currentMail = ref(null);
+
+const unreadCount = computed(() => mails.value.filter((m) => !m.is_read).length);
+
+const loadMails = async () => {
+    if (!playerId.value) return;
+    mailLoading.value = true;
+    try {
+        const res = await getMails(playerId.value);
+        if (res.code === 200) {
+            mails.value = res.data || [];
+        }
+    } catch (error) {
+        console.error('加载邮箱失败:', error);
+    } finally {
+        mailLoading.value = false;
+    }
+};
+
+// 打开邮件详情：未读则自动标记为已读
+const openMail = async (mail) => {
+    currentMail.value = mail;
+    mailDialogVisible.value = true;
+    if (!mail.is_read) {
+        try {
+            await readMail(mail.mail_id);
+            mail.is_read = true;
+        } catch (error) {
+            console.error('标记已读失败:', error);
+        }
+    }
+};
+
+// 领取附件：成功后刷新邮箱、背包与金币
+const handleClaimMail = async (mail) => {
+    if (mail.is_claimed) return;
+    mailLoading.value = true;
+    try {
+        await claimMail(mail.mail_id);
+        ElMessage.success('领取成功');
+        mailDialogVisible.value = false;
+        await loadMails();
+        await loadBackpack();
+        await refreshMe();
+    } catch (error) {
+        // 错误提示已由 axios 拦截器统一处理
+    } finally {
+        mailLoading.value = false;
+    }
+};
+
+// 删除邮件：已读/未读、已领取/未领取都允许
+const handleDeleteMail = async (mail) => {
+    try {
+        await ElMessageBox.confirm(
+            `确定删除邮件「${mail.mail_title}」吗？${mail.is_claimed ? '' : '邮件中未领取的奖励会一并失效。'}`,
+            '删除邮件',
+            { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+        );
+    } catch {
+        return;
+    }
+    mailLoading.value = true;
+    try {
+        await deleteMail(mail.mail_id);
+        ElMessage.success('邮件已删除');
+        mailDialogVisible.value = false;
+        await loadMails();
+    } catch (error) {
+        // 拦截器已提示
+    } finally {
+        mailLoading.value = false;
+    }
+};
 
 // ========== 上架弹窗 ==========
 // ========== 编辑弹窗 ==========
@@ -498,6 +663,7 @@ const handleTabChange = (tab) => {
     if (tab === 'shop') loadShop(1);
     if (tab === 'records') loadTradeRecords();
     if (tab === 'backpack') loadBackpack();
+    if (tab === 'mail') loadMails();
 };
 
 // ========== 上架 ==========
@@ -707,6 +873,7 @@ onMounted(() => {
     loadMyItems();
     loadCategories();
     loadBackpack();
+    loadMails();
     refreshMe();
 });
 
@@ -807,5 +974,53 @@ const handleSellFromBackpack = async () => {
     display: flex;
     justify-content: flex-end;
     margin-bottom: 16px;
+}
+
+/* ========== 邮箱样式 ========== */
+.mail-tab-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+:deep(.mail-badge) {
+    margin-left: 2px;
+}
+
+:deep(.mail-badge .el-badge__content) {
+    background: var(--accent-red);
+    border: none;
+    box-shadow: 0 0 10px rgba(251, 86, 86, 0.7);
+}
+
+.mail-unread-title {
+    color: var(--text-strong);
+    font-weight: 600;
+}
+
+.mail-content-text {
+    color: var(--text-body);
+    line-height: 1.9;
+    font-size: 14px;
+    margin-bottom: 16px;
+}
+
+.mail-attach-title {
+    color: var(--text-dim);
+    font-family: var(--font-pixel);
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.mail-attach-list {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-body);
+    line-height: 1.9;
+    font-size: 13px;
+}
+
+.mail-attach-cat {
+    color: var(--text-dim);
 }
 </style>

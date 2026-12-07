@@ -1,6 +1,6 @@
 # 游戏道具交易系统（Game Item Trade System）
 
-一个面向玩家与管理员的双端游戏道具交易平台：玩家可以浏览商城、购买/上架道具、管理背包；管理员可以管理道具、分类、交易记录与玩家账号。
+一个面向玩家与管理员的双端游戏道具交易平台：玩家可以浏览商城、购买/上架道具、管理背包，注册即收到「新手大礼包」邮件；管理员可以管理道具、分类、交易记录与玩家账号。
 
 > 毕业设计项目 · Vue 3 + Element Plus + Express + SQL Server
 
@@ -19,6 +19,10 @@
 | 管理员 · 玩家管理 | 管理员 · 分类管理 |
 |---|---|
 | ![玩家管理](docs/screenshots/04-admin-players.jpg) | ![分类管理](docs/screenshots/06-admin-category.jpg) |
+
+| 玩家邮箱（新手大礼包 · 未读角标） | 领取后自动进入背包 |
+|---|---|
+| ![玩家邮箱](docs/screenshots/07-mail.jpg) | ![背包](docs/screenshots/08-backpack.jpg) |
 
 ## 技术栈
 
@@ -44,12 +48,13 @@ GameItemTrade/
 │   ├── src/
 │   │   ├── config/               # 数据库连接、JWT 密钥
 │   │   ├── middleware/auth.js    # 鉴权中间件（角色 / 归属校验）
-│   │   ├── routes/               # admin / item / category / trade / player
-│   │   ├── services/             # 交易领域服务（事务 + 行锁）
+│   │   ├── routes/               # admin / item / category / trade / player / mail
+│   │   ├── services/             # 交易与邮箱领域服务（事务 + 行锁）
 │   │   └── utils/                # 统一响应与参数校验
-│   └── test/run-api-tests.js     # 接口回归测试（30 个用例）
+│   └── test/run-api-tests.js     # 接口回归测试（46 个用例）
 └── db/
     ├── 01_security_and_integrity.sql   # 安全/完整性迁移脚本
+    ├── 02_mail_system.sql              # 邮箱系统建表（player_mail / mail_attachments）
     └── game_trade_db_schema.sql        # 由真实库反向生成的完整建库脚本
 ```
 
@@ -65,6 +70,9 @@ db/game_trade_db_schema.sql
 
 -- 方式二：已有数据库，只补安全约束与索引
 db/01_security_and_integrity.sql
+
+-- 方式三：已有数据库，补充邮箱系统（player_mail / mail_attachments）
+db/02_mail_system.sql
 ```
 
 连接配置写在 `backend/.env`（或系统环境变量），模板见 `backend/.env.example`，**不随仓库提交**：
@@ -110,6 +118,7 @@ npm run dev
 ## 主要功能
 
 - **玩家端**：注册登录、商城（分页 10/页、宝物分类优先、分类筛选）、购买道具（自动进背包）、从背包上架、补货、下架退回背包、交易记录。
+- **邮箱系统**：新玩家注册时自动收到「新手大礼包」邮件（一套新手护甲 + 3 瓶治疗药水 + 新手短剑），支持未读/已读状态（Tab 上显示未读数角标）、一键领取（事务 + 行锁，防重复领取，附件自动入背包）、随时删除（已读未读、领取与否都可删）。
 - **管理端**：道具管理（分页、搜索、上架/编辑/下架）、分类管理（引用校验）、交易与补货记录、玩家管理（注销并级联清理）。
 - **安全与一致性**：JWT 鉴权与角色/归属校验、购买流程事务化（UPDLOCK 行锁，防超卖/防半扣款）、金币非负约束、统一错误响应（不泄露 SQL）。
 
@@ -120,10 +129,11 @@ cd backend
 npm run test:api
 ```
 
-覆盖：未登录 401、越权 403、匿名注册管理员、并发抢购、并发透支、非法参数、404/409、错误脱敏等 30 个用例。
+覆盖：未登录 401、越权 403、匿名注册管理员、并发抢购、并发透支、非法参数、404/409、错误脱敏、邮箱领取与重复领取等 46 个用例。
 
 ## 已知限制
 
 - 交易记录、补货记录、玩家管理列表尚未分页（数据量小时影响不大）。
+- 邮箱列表一次返回全部邮件（当前每人物品量小，未做分页）。
 - 未接入 HTTPS 与接口限流。
 - 开发环境使用 SQL Server 2008 R2，生产建议升级到受支持的版本。

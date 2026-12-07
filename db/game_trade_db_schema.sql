@@ -179,3 +179,39 @@ GO
 IF NOT EXISTS (SELECT 1 FROM players WHERE player_account=N'player12345')
     INSERT INTO players (player_account,player_pwd,player_name,gold) VALUES (N'player12345','$2b$10$ic49fuKQiCD/bDCkof.ArupthL1gljHb6amktm8e975p9DUYOoTKG',N'工具人一号',3002);
 GO
+-- ===================================================================
+-- 邮箱系统（v0.2 新增，与 db/02_mail_system.sql 保持一致）
+-- ===================================================================
+IF OBJECT_ID(N'dbo.player_mail', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.player_mail (
+        mail_id      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_player_mail PRIMARY KEY,
+        player_id    INT NOT NULL,
+        mail_title   NVARCHAR(100) NOT NULL,
+        mail_content NVARCHAR(500) NULL,
+        is_read      BIT NOT NULL CONSTRAINT DF_player_mail_is_read DEFAULT ((0)),
+        is_claimed   BIT NOT NULL CONSTRAINT DF_player_mail_is_claimed DEFAULT ((0)),
+        claimed_at   DATETIME NULL,
+        created_at   DATETIME NOT NULL CONSTRAINT DF_player_mail_created_at DEFAULT (GETDATE()),
+        CONSTRAINT FK_player_mail_players FOREIGN KEY (player_id)
+            REFERENCES dbo.players (player_id) ON DELETE CASCADE
+    );
+    CREATE INDEX IX_player_mail_player ON dbo.player_mail (player_id, created_at DESC);
+END
+GO
+
+IF OBJECT_ID(N'dbo.mail_attachments', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.mail_attachments (
+        attachment_id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_mail_attachments PRIMARY KEY,
+        mail_id       INT NOT NULL,
+        item_name     NVARCHAR(100) NOT NULL,
+        category_name NVARCHAR(50) NOT NULL,
+        quantity      INT NOT NULL CONSTRAINT DF_mail_att_quantity DEFAULT ((1)),
+        CONSTRAINT FK_mail_attachments_mail FOREIGN KEY (mail_id)
+            REFERENCES dbo.player_mail (mail_id) ON DELETE CASCADE,
+        CONSTRAINT CK_mail_att_quantity CHECK (quantity > 0)
+    );
+    CREATE INDEX IX_mail_attachments_mail ON dbo.mail_attachments (mail_id);
+END
+GO

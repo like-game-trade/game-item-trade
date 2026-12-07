@@ -191,7 +191,48 @@ async function main() {
     const selfBuy = await request('POST', '/api/player/buy', { token: tokenA, body: { item_id: ownItem.item_id, quantity: 1 } });
     check('购买系统道具正常（非自己上架）', selfBuy.status === 200, selfBuy.status);
 
-    console.log('===== 14. 清理测试数据 =====');
+    console.log('===== 14. 邮箱与新手大礼包 =====');
+    const mailList = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenA });
+    const mails = mailList.json?.data || [];
+    check('新玩家自动收到 1 封新手邮件', mails.length === 1, mails.length);
+    const starterMail = mails[0] || {};
+    check('邮件标题为「新手大礼包」', starterMail.mail_title === '新手大礼包', starterMail.mail_title);
+    check('邮件默认未读', starterMail.is_read === false, starterMail.is_read);
+    check('邮件默认未领取', starterMail.is_claimed === false, starterMail.is_claimed);
+    check('附件 6 种（护甲×4 + 药水 + 短剑）', (starterMail.attachments || []).length === 6, (starterMail.attachments || []).length);
+    const mailPotion = (starterMail.attachments || []).find((a) => a.item_name === '治疗药水');
+    check('治疗药水数量为 3', mailPotion && mailPotion.quantity === 3, mailPotion);
+
+    const readRes = await request('PUT', `/api/mail/${starterMail.mail_id}/read`, { token: tokenA });
+    check('标记已读 -> 200', readRes.status === 200, readRes.status);
+
+    const claimRes = await request('POST', `/api/mail/${starterMail.mail_id}/claim`, { token: tokenA });
+    check('领取附件 -> 200', claimRes.status === 200, claimRes.json?.message);
+    const claimAgain = await request('POST', `/api/mail/${starterMail.mail_id}/claim`, { token: tokenA });
+    check('重复领取 -> 409', claimAgain.status === 409, claimAgain.status);
+
+    const bagAfterClaim = await request('GET', `/api/player/backpack/${playerA.player_id}`, { token: tokenA });
+    const bagList = bagAfterClaim.json?.data || [];
+    const giftNames = ['新手护甲·帽子', '新手护甲·靴子', '新手护甲·护腿', '新手护甲·胸甲', '治疗药水', '新手短剑'];
+    check('领取后背包包含全部 6 种礼包道具', giftNames.every((n) => bagList.some((b) => b.item_name === n)), bagList.map((b) => b.item_name));
+    const bagPotion = bagList.find((b) => b.item_name === '治疗药水');
+    check('背包中治疗药水数量为 3', bagPotion && bagPotion.quantity === 3, bagPotion);
+
+    const mailAfterClaim = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenA });
+    check('领取后邮件置为已领取', mailAfterClaim.json?.data?.[0]?.is_claimed === true, mailAfterClaim.json?.data?.[0]?.is_claimed);
+
+    // 玩家 B 不应看到也不能操作玩家 A 的邮件
+    const mailOfA = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenB });
+    check('越权访问他人邮箱 -> 403', mailOfA.status === 403, mailOfA.status);
+    const claimOthers = await request('POST', `/api/mail/${starterMail.mail_id}/claim`, { token: tokenB });
+    check('越权领取他人邮件 -> 404', claimOthers.status === 404, claimOthers.status);
+
+    const delRes = await request('DELETE', `/api/mail/${starterMail.mail_id}`, { token: tokenA });
+    check('删除已领取邮件 -> 200', delRes.status === 200, delRes.status);
+    const afterDel = await request('GET', `/api/mail/${playerA.player_id}`, { token: tokenA });
+    check('删除后邮箱为空', (afterDel.json?.data || []).length === 0, (afterDel.json?.data || []).length);
+
+    console.log('===== 15. 清理测试数据 =====');
     for (const itemId of createdItems) {
         await request('DELETE', `/api/item/${itemId}`, { token: adminToken });
     }

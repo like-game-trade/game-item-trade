@@ -3,11 +3,12 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const router = express.Router();
 
-const { executeQuery } = require('../config/db');
+const { executeQuery, withTransaction, sql } = require('../config/db');
 const { signToken, authRequired, requireRole, requireSelf } = require('../middleware/auth');
 const { ok, HttpError } = require('../utils/respond');
 const { requireFields, toText, toInt } = require('../utils/validate');
 const tradeService = require('../services/tradeService');
+const mailService = require('../services/mailService');
 
 const playerOnly = [authRequired, requireRole('player')];
 
@@ -23,12 +24,23 @@ router.post('/register', async (req, res) => {
     if (exist.length > 0) throw new HttpError(409, '该账号已被注册');
 
     const hashed = bcrypt.hashSync(pwd, bcrypt.genSaltSync(10));
-    await executeQuery(
-        `INSERT INTO players (player_account, player_pwd, player_name, gold)
-         VALUES (@account, @pwd, @name, 10000)`,
-        { account, pwd: hashed, name }
-    );
-    ok(res, undefined, '注册成功');
+
+    // 建号 + 发放新手大礼包必须在同一事务内，避免出现「有账号但没礼包」的中间状态
+    const playerId = await withTransaction(async (transaction, bind) => {
+        const inserted = await bind(transaction.request(), {
+            account: { value: account, type: sql.VarChar(50) },
+            pwd: { value: hashed, type: sql.VarChar(255) },
+            name: { value: name, type: sql.NVarChar(20) }
+        }).query(`INSERT INTO players (player_account, player_pwd, player_name, gold)
+                  OUTPUT INSERTED.player_id
+                  VALUES (@account, @pwd, @name, 10000)`);
+
+        const newPlayerId = inserted.recordset[0].player_id;
+        await mailService.createStarterMail(transaction, bind, newPlayerId);
+        return newPlayerId;
+    });
+
+    ok(res, { player_id: playerId }, '注册成功');
 });
 
 // ========== 登录（公开） ==========
